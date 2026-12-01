@@ -10,10 +10,11 @@ import { PayButton } from '../components/PayButton';
 import { formatAmount } from '../lib/format';
 import { StatusSteps } from '../components/StatusSteps';
 import { TrackingMap, type TrackingMapHandle } from '../components/TrackingMap';
-import { DeliverButton } from './agent/DeliverButton';
+import { AgentStepButton } from './agent/AgentStepButton';
+import { ShareLocationPanel } from './agent/ShareLocationPanel';
 import { useOrder } from '../hooks/useOrders';
 import { useOrderTracking, type ConnectionState } from '../hooks/useOrderTracking';
-import type { LocationPing, OrderDetail, Role } from '../types';
+import { isOutForDelivery, type LocationPing, type OrderDetail, type Role } from '../types';
 
 const CONNECTION_LABEL: Record<ConnectionState, string> = {
   connecting: 'Connecting…',
@@ -28,7 +29,8 @@ const STATUS_MESSAGE: Record<OrderDetail['status'], string> = {
   ACCEPTED: 'The restaurant has accepted your order.',
   PREPARING: 'Your food is being prepared.',
   READY: 'Your food is ready. A delivery agent will be assigned shortly.',
-  ASSIGNED: '',
+  ASSIGNED: '', // the live map is shown instead
+  PICKED_UP: '',
   DELIVERED: 'This order has been delivered. Enjoy your meal!',
   CANCELLED: 'The restaurant could not take this order, so it was cancelled and your payment refunded.',
 };
@@ -88,7 +90,7 @@ function OrderTracking({ order, role }: { order: OrderDetail; role: Role }) {
       </header>
       <StatusSteps status={order.status} />
 
-      {order.status === 'ASSIGNED' ? (
+      {isOutForDelivery(order.status) ? (
         <>
           <TrackingMap ref={mapRef} pickup={order.pickup} dropoff={order.dropoff} />
           <div className="flex flex-col gap-3">
@@ -111,12 +113,23 @@ function OrderTracking({ order, role }: { order: OrderDetail; role: Role }) {
                 >
                   <div className="h-full rounded-full bg-brand-600 transition-[width] duration-700" style={{ width: `${percent}%` }} />
                 </div>
-                <p className="text-xs text-stone-500">
-                  {percent}% of the way · updated {new Date(lastPing.timestamp).toLocaleTimeString()}
+                <p className="flex flex-wrap items-center gap-x-2 text-xs text-stone-500">
+                  <span className="font-semibold text-ink">{lastPing.leg === 'to_restaurant' ? 'Agent heading to the restaurant' : 'Food on the way to you'}</span>
+                  <span>
+                    {percent}% · updated {new Date(lastPing.timestamp).toLocaleTimeString()}
+                  </span>
+                  <span className={`rounded-full px-2 py-0.5 font-semibold ${lastPing.source === 'gps' ? 'bg-brand-50 text-brand-800' : 'bg-stone-100 text-stone-600'}`}>
+                    {lastPing.source === 'gps' ? 'Live GPS' : 'Simulated route'}
+                  </span>
                 </p>
               </div>
             )}
-            {role === 'AGENT' && <DeliverButton orderId={order.id} />}
+            {role === 'AGENT' && (
+              <>
+                <ShareLocationPanel orderId={order.id} />
+                <AgentStepButton order={order} />
+              </>
+            )}
           </div>
         </>
       ) : (

@@ -3,17 +3,17 @@ import { Link } from 'react-router-dom';
 import { PageHeader } from '../../components/Brand';
 import { linkClass } from '../../components/FormField';
 import { OrderListSection } from '../../components/OrderListSection';
-import type { Order } from '../../types';
-import { DeliverButton } from './DeliverButton';
+import { isOutForDelivery, type Order } from '../../types';
+import { AgentStepButton } from './AgentStepButton';
 
 function AgentActions({ order }: { order: Order }) {
-  if (order.status !== 'ASSIGNED') return null;
+  if (!isOutForDelivery(order.status)) return null;
   return (
     <>
       <Link to={`/agent/orders/${order.id}`} className={linkClass}>
         View route
       </Link>
-      <DeliverButton orderId={order.id} />
+      <AgentStepButton order={order} />
     </>
   );
 }

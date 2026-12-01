@@ -9,6 +9,7 @@ const STATUS_STYLE: Record<OrderStatus, { badge: string; dot: string }> = {
   PREPARING: { badge: 'bg-orange-50 text-orange-800', dot: 'bg-orange-500' },
   READY: { badge: 'bg-lime-50 text-lime-800', dot: 'bg-lime-600' },
   ASSIGNED: { badge: 'bg-amber-50 text-amber-800', dot: 'bg-amber-500' },
+  PICKED_UP: { badge: 'bg-teal-50 text-teal-800', dot: 'bg-teal-500' },
   DELIVERED: { badge: 'bg-brand-50 text-brand-800', dot: 'bg-brand-600' },
   CANCELLED: { badge: 'bg-red-50 text-red-700', dot: 'bg-red-500' },
 };

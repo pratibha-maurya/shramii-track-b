@@ -1,6 +1,9 @@
 export type Role = 'ADMIN' | 'AGENT' | 'CUSTOMER' | 'VENDOR';
 /** In order of the flow; a restaurant can reject a PAID order (→ CANCELLED). Mirrors server/src/types.ts. */
-export const ORDER_STATUSES = ['CREATED', 'PAID', 'ACCEPTED', 'PREPARING', 'READY', 'ASSIGNED', 'DELIVERED', 'CANCELLED'] as const;
+export const ORDER_STATUSES = ['CREATED', 'PAID', 'ACCEPTED', 'PREPARING', 'READY', 'ASSIGNED', 'PICKED_UP', 'DELIVERED', 'CANCELLED'] as const;
+
+/** Out for delivery: the agent is riding to the restaurant (ASSIGNED) or to the customer (PICKED_UP). */
+export const isOutForDelivery = (status: OrderStatus) => status === 'ASSIGNED' || status === 'PICKED_UP';
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export interface User {
@@ -64,6 +67,10 @@ export interface Agent {
 
 export interface LocationPing extends LatLng {
   orderId: string;
+  leg: 'to_restaurant' | 'to_customer';
+  /** 'gps' = the agent's phone, 'simulated' = the server's fallback route. */
+  source: 'gps' | 'simulated';
+  /** 0..1 along the current leg. */
   progress: number;
   timestamp: string;
 }

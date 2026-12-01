@@ -19,6 +19,7 @@ function CustomerActions({ order }: { order: Order }) {
         </>
       );
     case 'ASSIGNED':
+    case 'PICKED_UP':
       return (
         <Link to={view} className={linkClass}>
           Track live →

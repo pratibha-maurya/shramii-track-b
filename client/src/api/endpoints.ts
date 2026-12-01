@@ -26,6 +26,7 @@ export const ordersApi = {
   /** Checkout: the server builds the order from the cart; we only say which saved address. */
   place: (addressId: string) => postJson<OrderDetail>('/orders', { addressId }),
   assign: (orderId: string, agentId: string) => patchJson<Order>(`/orders/${orderId}/assign`, { agentId }),
+  pickedUp: (orderId: string) => patchJson<Order>(`/orders/${orderId}/picked-up`),
   deliver: (orderId: string) => patchJson<Order>(`/orders/${orderId}/deliver`),
   agents: () => api<Agent[]>('/users/agents'),
 };

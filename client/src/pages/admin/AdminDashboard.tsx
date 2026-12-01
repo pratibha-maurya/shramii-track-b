@@ -7,7 +7,7 @@ import { ErrorMessage, errorMessage } from '../../components/Feedback';
 import { inputClass, linkClass } from '../../components/FormField';
 import { OrderListSection } from '../../components/OrderListSection';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
-import { ORDER_STATUSES, type Agent, type Order, type OrderStatus } from '../../types';
+import { isOutForDelivery, ORDER_STATUSES, type Agent, type Order, type OrderStatus } from '../../types';
 import { AssignControl } from './AssignControl';
 import { PendingVendors } from './PendingVendors';
 
@@ -17,7 +17,7 @@ function AdminActions({ order, agents }: { order: Order; agents: Agent[] }) {
   if (order.status === 'PAID' || order.status === 'ACCEPTED' || order.status === 'PREPARING') {
     return <span className="text-sm text-stone-500">At the restaurant</span>;
   }
-  if (order.status === 'ASSIGNED') {
+  if (isOutForDelivery(order.status)) {
     return (
       <Link to={`/admin/orders/${order.id}`} className={linkClass}>
         Track live →
