@@ -18,7 +18,12 @@ const room = (orderId: string) => `order:${orderId}`;
  * - The simulator pushes a location to that room every few seconds.
  */
 export function attachTracking(httpServer: HttpServer, orders: OrderService): { io: Server; simulator: RouteSimulator } {
-  const io = new Server(httpServer, { cors: { origin: config.clientUrl, credentials: true } });
+  // Short heartbeat so a dead connection is noticed within ~15 s (default is ~45 s).
+  const io = new Server(httpServer, {
+    cors: { origin: config.clientUrl, credentials: true },
+    pingInterval: 10_000,
+    pingTimeout: 5_000,
+  });
   const simulator = new RouteSimulator(config.trackingIntervalMs, (ping) => {
     io.to(room(ping.orderId)).emit('location', ping);
   });

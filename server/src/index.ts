@@ -14,7 +14,7 @@ async function main(): Promise<void> {
   const orders = new OrderService(db);
   const app = createApp({ db, orders, payments: createPaymentProvider() });
   const httpServer = createServer(app);
-  const { simulator } = attachTracking(httpServer, orders);
+  const { io, simulator } = attachTracking(httpServer, orders);
 
   // After a restart, resume tracking for orders that are still out for delivery.
   db.orders.filter((o) => o.status === 'ASSIGNED').forEach((o) => simulator.start(o));
@@ -23,9 +23,12 @@ async function main(): Promise<void> {
     console.log(`Shramii mock API on http://localhost:${config.port} (payments: ${config.paymentMode})`);
   });
 
+  // io.close() also disconnects open WebSockets. httpServer.close() alone would wait for
+  // them forever, leaving clients connected to a server that no longer sends anything.
   const shutdown = () => {
     simulator.stopAll();
-    httpServer.close(() => process.exit(0));
+    void io.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 3000).unref();
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
