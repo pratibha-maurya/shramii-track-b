@@ -1,7 +1,6 @@
-import type { Agent, DishResult, FoodCategory, Order, OrderPage, OrderStatus, RestaurantDetail, RestaurantPage, User } from '../types';
+import type { Address, Agent, Cart, DishResult, FoodCategory, LatLng, Order, OrderDetail, OrderPage, OrderStatus, RestaurantDetail, RestaurantPage, User } from '../types';
 import { api, patchJson, postJson } from './http';
 import type { LoginInput, SignupInput } from '../schemas/auth';
-import type { CreateOrderInput } from '../schemas/order';
 
 export const authApi = {
   me: () => api<{ user: User | null }>('/auth/me'),
@@ -23,8 +22,9 @@ export const ordersApi = {
     if (q) params.set('q', q);
     return api<OrderPage>(`/orders?${params.toString()}`);
   },
-  get: (id: string) => api<Order>(`/orders/${id}`),
-  create: (input: CreateOrderInput) => postJson<Order>('/orders', input),
+  get: (id: string) => api<OrderDetail>(`/orders/${id}`),
+  /** Checkout: the server builds the order from the cart; we only say which saved address. */
+  place: (addressId: string) => postJson<OrderDetail>('/orders', { addressId }),
   assign: (orderId: string, agentId: string) => patchJson<Order>(`/orders/${orderId}/assign`, { agentId }),
   deliver: (orderId: string) => patchJson<Order>(`/orders/${orderId}/deliver`),
   agents: () => api<Agent[]>('/users/agents'),
@@ -68,4 +68,25 @@ export const catalogApi = {
   restaurants: (filters: RestaurantFilters, page: number) => api<RestaurantPage>(`/catalog/restaurants?${restaurantParams(filters, page)}`),
   restaurant: (slug: string) => api<RestaurantDetail>(`/catalog/restaurants/${encodeURIComponent(slug)}`),
   dishes: (q: string) => api<DishResult[]>(`/catalog/dishes?q=${encodeURIComponent(q)}`),
+};
+
+export const cartApi = {
+  /** With an addressId the response also has the bill (delivery fee depends on distance). */
+  get: (addressId?: string) => api<Cart>(addressId ? `/cart?addressId=${addressId}` : '/cart'),
+  setQuantity: (menuItemId: string, quantity: number, replace = false) =>
+    api<Cart>('/cart/items', { method: 'PUT', body: JSON.stringify({ menuItemId, quantity, replace }) }),
+  clear: () => api<void>('/cart', { method: 'DELETE' }),
+};
+
+export interface NewAddress {
+  label: string;
+  line1: string;
+  landmark?: string;
+  location: LatLng;
+}
+
+export const addressApi = {
+  list: () => api<Address[]>('/addresses'),
+  create: (input: NewAddress) => postJson<Address>('/addresses', input),
+  remove: (id: string) => api<void>(`/addresses/${id}`, { method: 'DELETE' }),
 };

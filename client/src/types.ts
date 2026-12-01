@@ -26,6 +26,23 @@ export interface Order {
   dropoff: LatLng;
   createdAt: string;
   updatedAt: string;
+  /** Food orders: restaurant and bill (null on old free-text orders). */
+  restaurantId: string | null;
+  restaurantName: string | null;
+  subtotal: number | null;
+  deliveryFee: number | null;
+}
+
+export interface OrderItem {
+  menuItemId: string | null;
+  name: string;
+  price: number;
+  quantity: number;
+  isVeg: boolean;
+}
+
+export interface OrderDetail extends Order {
+  items: OrderItem[];
 }
 
 export interface OrderPage {
@@ -107,4 +124,40 @@ export interface RestaurantPage {
   page: number;
   limit: number;
   total: number;
+}
+
+// ---- Cart and addresses (mirrors server/src/types.ts) ---------------------
+
+export interface Address {
+  id: string;
+  label: string;
+  line1: string;
+  landmark: string | null;
+  city: string;
+  location: LatLng;
+}
+
+export interface CartLine {
+  menuItemId: string;
+  name: string;
+  price: number;
+  quantity: number;
+  isVeg: boolean;
+  image: string | null;
+  isAvailable: boolean;
+}
+
+export interface Bill {
+  subtotal: number;
+  deliveryFee: number;
+  total: number;
+  distanceKm: number;
+  deliverable: boolean;
+}
+
+export interface Cart {
+  restaurant: Pick<RestaurantDetail, 'id' | 'slug' | 'name' | 'image' | 'area' | 'isOpen' | 'location'> | null;
+  items: CartLine[];
+  subtotal: number;
+  bill: Bill | null;
 }

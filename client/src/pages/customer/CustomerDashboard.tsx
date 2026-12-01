@@ -1,49 +1,51 @@
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../../auth/AuthContext';
 import { PageHeader } from '../../components/Brand';
-import { linkClass } from '../../components/FormField';
+import { buttonClass, linkClass } from '../../components/FormField';
 import { OrderListSection } from '../../components/OrderListSection';
 import { PayButton } from '../../components/PayButton';
 import type { Order } from '../../types';
-import { CreateOrderForm } from './CreateOrderForm';
 
 function CustomerActions({ order }: { order: Order }) {
+  const view = `/customer/orders/${order.id}`;
   switch (order.status) {
     case 'CREATED':
-      return <PayButton order={order} />;
-    case 'PAID':
-      return <span className="text-sm text-stone-500">Waiting for an agent</span>;
+      return (
+        <>
+          <Link to={view} className={linkClass}>
+            View order
+          </Link>
+          <PayButton order={order} />
+        </>
+      );
     case 'ASSIGNED':
       return (
-        <Link to={`/customer/orders/${order.id}`} className={linkClass}>
+        <Link to={view} className={linkClass}>
           Track live →
         </Link>
       );
     default:
-      return <span className="text-sm font-semibold text-brand-700">Delivered</span>;
+      return (
+        <Link to={view} className={linkClass}>
+          {order.status === 'PAID' ? 'Waiting for an agent · View' : 'View order'}
+        </Link>
+      );
   }
 }
 
 export default function CustomerDashboard() {
-  const { user } = useAuth();
   const [page, setPage] = useState(1);
   const renderActions = useCallback((order: Order) => <CustomerActions order={order} />, []);
-  const firstName = user?.name.split(' ')[0];
 
   return (
-    <div className="flex flex-col gap-8">
-      <PageHeader eyebrow={firstName ? `Hi, ${firstName}` : 'Customer'} title="Send it. Track it live.">
-        Place an order, pay in test mode, and follow your delivery agent on the map once the order is assigned.
+    <div className="flex flex-col gap-6">
+      <PageHeader eyebrow="Customer" title="My orders">
+        Pay for new orders here, and follow your delivery on the map once an agent is on the way.
       </PageHeader>
-      <section className="flex flex-col gap-3">
-        <h2 className="text-xl font-bold">Place an order</h2>
-        <CreateOrderForm />
-      </section>
-      <section className="flex flex-col gap-3">
-        <h2 className="text-xl font-bold">My orders</h2>
-        <OrderListSection filters={{ page }} onPageChange={setPage} renderActions={renderActions} emptyText="You haven't placed any orders yet." />
-      </section>
+      <OrderListSection filters={{ page }} onPageChange={setPage} renderActions={renderActions} emptyText="You haven't ordered anything yet." />
+      <Link to="/" className={`${buttonClass} self-start`}>
+        Browse restaurants
+      </Link>
     </div>
   );
 }

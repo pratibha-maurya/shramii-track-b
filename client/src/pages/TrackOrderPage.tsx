@@ -1,23 +1,32 @@
 import { useCallback, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-import { homePath } from '../auth/roles';
+import { dashboardLink } from '../auth/roles';
 import { ErrorMessage, Spinner } from '../components/Feedback';
 import { linkClass } from '../components/FormField';
 import { StatusBadge } from '../components/OrderList';
+import { OrderSummary } from '../components/OrderSummary';
+import { PayButton } from '../components/PayButton';
 import { formatAmount } from '../lib/format';
 import { StatusSteps } from '../components/StatusSteps';
 import { TrackingMap, type TrackingMapHandle } from '../components/TrackingMap';
 import { DeliverButton } from './agent/DeliverButton';
 import { useOrder } from '../hooks/useOrders';
 import { useOrderTracking, type ConnectionState } from '../hooks/useOrderTracking';
-import type { LocationPing, Order } from '../types';
+import type { LocationPing, OrderDetail, Role } from '../types';
 
 const CONNECTION_LABEL: Record<ConnectionState, string> = {
   connecting: 'Connecting…',
   live: 'Live',
   reconnecting: 'Connection lost, reconnecting…',
   denied: 'Not allowed to track this order',
+};
+
+const STATUS_MESSAGE: Record<OrderDetail['status'], string> = {
+  CREATED: 'Waiting for payment. Pay to send the order to the restaurant.',
+  PAID: 'Paid. Live tracking starts once a delivery agent is assigned.',
+  ASSIGNED: '',
+  DELIVERED: 'This order has been delivered. Enjoy your meal!',
 };
 
 const CONNECTION_STYLE: Record<ConnectionState, string> = {
@@ -34,17 +43,24 @@ export default function TrackOrderPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <Link to={user ? homePath(user.role) : '/'} className={linkClass}>
-        ← Back to orders
-      </Link>
+      {user && (
+        <Link to={dashboardLink(user.role).to} className={linkClass}>
+          ← Back to {dashboardLink(user.role).label.toLowerCase()}
+        </Link>
+      )}
       {isPending && <Spinner />}
       {error && <ErrorMessage error={error} onRetry={() => void refetch()} />}
-      {order && <OrderTracking order={order} canDeliver={user?.role === 'AGENT'} />}
+      {order && user && (
+        <div className="grid items-start gap-5 lg:grid-cols-[1.6fr_1fr] [&>*]:min-w-0">
+          <OrderTracking order={order} role={user.role} />
+          <OrderSummary order={order} />
+        </div>
+      )}
     </div>
   );
 }
 
-function OrderTracking({ order, canDeliver }: { order: Order; canDeliver: boolean }) {
+function OrderTracking({ order, role }: { order: OrderDetail; role: Role }) {
   const mapRef = useRef<TrackingMapHandle>(null);
   const [lastPing, setLastPing] = useState<LocationPing | null>(null);
 
@@ -59,9 +75,9 @@ function OrderTracking({ order, canDeliver }: { order: Order; canDeliver: boolea
     <section className="flex flex-col gap-5 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-ink sm:text-3xl">{order.item}</h1>
+          <h1 className="text-2xl font-bold text-ink sm:text-3xl">{order.restaurantName ?? order.item}</h1>
           <p className="text-sm text-stone-600">
-            {order.address} · <span className="font-semibold text-ink">{formatAmount(order.amount)}</span>
+            Order total <span className="font-semibold text-ink">{formatAmount(order.amount)}</span>
           </p>
         </div>
         <StatusBadge status={order.status} />
@@ -96,13 +112,14 @@ function OrderTracking({ order, canDeliver }: { order: Order; canDeliver: boolea
                 </p>
               </div>
             )}
-            {canDeliver && <DeliverButton orderId={order.id} />}
+            {role === 'AGENT' && <DeliverButton orderId={order.id} />}
           </div>
         </>
       ) : (
-        <p className="rounded-xl bg-cream p-5 text-sm text-stone-600">
-          {order.status === 'DELIVERED' ? 'This order has been delivered.' : 'Live tracking starts once an agent is assigned.'}
-        </p>
+        <div className="flex flex-col gap-3 rounded-xl bg-cream p-5 text-sm text-stone-600">
+          <p>{STATUS_MESSAGE[order.status]}</p>
+          {order.status === 'CREATED' && role === 'CUSTOMER' && <PayButton order={order} />}
+        </div>
       )}
     </section>
   );

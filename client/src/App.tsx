@@ -17,6 +17,7 @@ const TrackOrderPage = lazy(() => import('./pages/TrackOrderPage'));
 const PaymentResultPage = lazy(() => import('./pages/customer/PaymentResultPage'));
 const HomePage = lazy(() => import('./pages/home/HomePage'));
 const RestaurantPage = lazy(() => import('./pages/restaurant/RestaurantPage'));
+const CartPage = lazy(() => import('./pages/cart/CartPage'));
 
 function HomeRedirect() {
   const { user, loading } = useAuth();
@@ -35,6 +36,7 @@ export function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/restaurants/:slug" element={<RestaurantPage />} />
           <Route element={<ProtectedRoute allow={['CUSTOMER']} />}>
+            <Route path="/cart" element={<CartPage />} />
             <Route path="/customer" element={<CustomerDashboard />} />
             <Route path="/customer/orders/:id" element={<TrackOrderPage />} />
             <Route path="/customer/payment-result" element={<PaymentResultPage />} />

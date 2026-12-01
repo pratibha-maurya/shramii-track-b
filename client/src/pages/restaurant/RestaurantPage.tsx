@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { RatingBadge } from '../../components/catalog/Badges';
 import { MenuItemCard } from '../../components/catalog/MenuItemCard';
@@ -7,13 +7,15 @@ import { linkClass } from '../../components/FormField';
 import { useRestaurant } from '../../hooks/useCatalog';
 import { formatClock, formatPrice } from '../../lib/format';
 import type { MenuItem, RestaurantDetail } from '../../types';
+import { CartBar } from './CartBar';
+import { DishDialog } from './DishDialog';
 
 export default function RestaurantPage() {
   const { slug = '' } = useParams();
   const { data, isPending, error, refetch } = useRestaurant(slug);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 pb-24">
       <Link to="/" className={linkClass}>
         ← All restaurants
       </Link>
@@ -22,7 +24,8 @@ export default function RestaurantPage() {
       {data && (
         <>
           <RestaurantHeader restaurant={data} />
-          <Menu items={data.menu} />
+          <Menu items={data.menu} restaurantOpen={data.isOpen} />
+          <CartBar restaurantId={data.id} />
         </>
       )}
     </div>
@@ -82,14 +85,16 @@ function groupBySection(items: MenuItem[]): [string, MenuItem[]][] {
 
 const sectionId = (name: string) => `section-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
-function Menu({ items }: { items: MenuItem[] }) {
+function Menu({ items, restaurantOpen }: { items: MenuItem[]; restaurantOpen: boolean }) {
   const [vegOnly, setVegOnly] = useState(false);
+  const [openDish, setOpenDish] = useState<MenuItem | null>(null);
+  const closeDish = useCallback(() => setOpenDish(null), []);
   const sections = useMemo(() => groupBySection(vegOnly ? items.filter((i) => i.isVeg) : items), [items, vegOnly]);
   useScrollToDish();
 
   return (
     <section aria-labelledby="menu-heading" className="flex flex-col gap-4">
-      <div className="-mx-4 sm:sticky sm:top-[61px] sm:z-10 flex flex-col gap-3 border-b border-stone-200 bg-cream/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border sm:px-5">
+      <div className="-mx-4 sm:sticky sm:top-[61px] sm:z-10 flex flex-col gap-3 border-b border-stone-200 bg-cream px-4 py-3 sm:mx-0 sm:rounded-2xl sm:border sm:px-5">
         <div className="flex items-center justify-between gap-3">
           <h2 id="menu-heading" className="text-2xl font-bold">
             Menu
@@ -116,11 +121,17 @@ function Menu({ items }: { items: MenuItem[] }) {
           </h3>
           <ul className="divide-y divide-stone-100">
             {dishes.map((dish) => (
-              <MenuItemCard key={dish.id} item={dish} />
+              <MenuItemCard key={dish.id} item={dish} restaurantOpen={restaurantOpen} onOpen={setOpenDish} />
             ))}
           </ul>
         </div>
       ))}
+      {!restaurantOpen && (
+        <p className="rounded-2xl bg-stone-100 p-4 text-center text-sm font-semibold text-stone-600">
+          This restaurant is closed right now, so ordering is paused. You can still look at the menu.
+        </p>
+      )}
+      {openDish && <DishDialog item={openDish} restaurantOpen={restaurantOpen} onClose={closeDish} />}
     </section>
   );
 }

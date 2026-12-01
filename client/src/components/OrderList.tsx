@@ -51,9 +51,10 @@ const OrderRow = memo(function OrderRow({ order, renderActions }: RowProps) {
         </span>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="truncate font-semibold text-ink">{order.item}</span>
+            <span className="truncate font-semibold text-ink">{order.restaurantName ?? order.item}</span>
             <StatusBadge status={order.status} />
           </div>
+          {order.restaurantName && <p className="truncate text-sm text-ink">{order.item}</p>}
           <p className="truncate text-sm text-stone-600">
             {order.address} · <span className="font-semibold text-ink">{formatAmount(order.amount)}</span>
           </p>

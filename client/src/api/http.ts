@@ -4,6 +4,8 @@ export class ApiError extends Error {
     public readonly status: number,
     message: string,
     public readonly fieldErrors: { field: string; message: string }[] = [],
+    /** Machine-readable reason from the server, e.g. 'CART_HAS_OTHER_RESTAURANT'. */
+    public readonly code?: string,
   ) {
     super(message);
   }
@@ -27,6 +29,7 @@ export function reportUnauthorized(): void {
 
 interface ErrorBody {
   message?: string;
+  code?: string;
   errors?: { field: string; message: string }[];
 }
 
@@ -46,7 +49,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as ErrorBody;
-    throw new ApiError(res.status, body.message ?? 'Request failed', body.errors);
+    throw new ApiError(res.status, body.message ?? 'Request failed', body.errors, body.code);
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
 }

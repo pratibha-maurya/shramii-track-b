@@ -18,6 +18,10 @@ const order: Order = {
   dropoff: { lat: 0, lng: 0 },
   createdAt: '',
   updatedAt: '',
+  restaurantId: null,
+  restaurantName: null,
+  subtotal: null,
+  deliveryFee: null,
 };
 
 // The fake server's answer when checkout starts (mock mode: no Stripe redirect).

@@ -7,7 +7,7 @@ function TestRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<p>Login page</p>} />
-      <Route path="/customer" element={<p>Customer home</p>} />
+      <Route path="/" element={<p>Customer home</p>} />
       <Route element={<ProtectedRoute allow={['ADMIN']} />}>
         <Route path="/admin" element={<p>Admin dashboard</p>} />
       </Route>

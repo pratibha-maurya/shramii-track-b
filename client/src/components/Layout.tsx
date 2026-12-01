@@ -1,15 +1,10 @@
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-import { homePath } from '../auth/roles';
+import { dashboardLink, homePath } from '../auth/roles';
+import { useCart } from '../hooks/useCart';
 import type { Role } from '../types';
 import { Logo } from './Brand';
 import { buttonClass, secondaryButtonClass } from './FormField';
-
-const HOME_LABEL: Record<Role, string> = {
-  CUSTOMER: 'My orders',
-  ADMIN: 'All orders',
-  AGENT: 'My deliveries',
-};
 
 const ROLE_LABEL: Record<Role, string> = {
   CUSTOMER: 'Customer',
@@ -19,18 +14,17 @@ const ROLE_LABEL: Record<Role, string> = {
 
 export function Layout() {
   const { user, logout } = useAuth();
-  // Customers and visitors start at the restaurant list; staff start at their dashboard.
-  const logoTarget = user && user.role !== 'CUSTOMER' ? homePath(user.role) : '/';
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-[1100] border-b border-stone-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:px-6">
-          <Link to={logoTarget} aria-label="Shramii home">
+          <Link to={user ? homePath(user.role) : '/'} aria-label="Shramii home">
             <Logo />
           </Link>
           <MainNav />
           {user ? (
             <div className="flex items-center gap-3 text-sm">
+              {user.role === 'CUSTOMER' && <CartLink />}
               <div className="hidden text-right leading-tight sm:block">
                 <p className="font-semibold text-ink">{user.name}</p>
                 <p className="text-xs text-stone-500">{ROLE_LABEL[user.role]}</p>
@@ -77,11 +71,32 @@ function MainNav() {
         Restaurants
       </NavLink>
       {user && (
-        <NavLink to={homePath(user.role)} className={navLinkClass}>
-          {HOME_LABEL[user.role]}
+        <NavLink to={dashboardLink(user.role).to} className={navLinkClass}>
+          {dashboardLink(user.role).label}
         </NavLink>
       )}
     </nav>
+  );
+}
+
+/** Cart icon with the number of dishes in it. */
+function CartLink() {
+  const { data: cart } = useCart();
+  const count = cart?.items.reduce((n, i) => n + i.quantity, 0) ?? 0;
+  return (
+    <Link to="/cart" aria-label={`Cart, ${count} ${count === 1 ? 'item' : 'items'}`} className="relative flex h-9 w-9 items-center justify-center rounded-full text-ink hover:bg-stone-100">
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M6 6h15l-1.5 9h-12z" strokeLinejoin="round" />
+        <path d="M6 6 5 3H2" strokeLinecap="round" />
+        <circle cx="9" cy="20" r="1.4" />
+        <circle cx="18" cy="20" r="1.4" />
+      </svg>
+      {count > 0 && (
+        <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-600 px-1 text-[11px] font-bold text-white">
+          {count}
+        </span>
+      )}
+    </Link>
   );
 }
 
