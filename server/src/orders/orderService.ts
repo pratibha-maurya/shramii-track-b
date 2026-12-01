@@ -70,35 +70,34 @@ export class OrderService {
   }
 
   list(user: PublicUser, params: ListParams): OrderPage {
-    const q = params.q?.toLowerCase();
-    const matches = this.db.orders.filter(
-      (o) =>
-        canView(user, o) &&
-        (!params.status || o.status === params.status) &&
-        (!q || o.item.toLowerCase().includes(q) || o.address.toLowerCase().includes(q)),
-    );
-    // Newest first, then cut out just the page that was asked for.
-    const sorted = [...matches].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    const start = (params.page - 1) * params.limit;
-    return { items: sorted.slice(start, start + params.limit), page: params.page, limit: params.limit, total: matches.length };
+    // Scope by role in SQL: admins see everything, agents their assigned orders, customers their own.
+    const { items, total } = this.db.listOrders({
+      customerId: user.role === 'CUSTOMER' ? user.id : undefined,
+      agentId: user.role === 'AGENT' ? user.id : undefined,
+      status: params.status,
+      q: params.q,
+      limit: params.limit,
+      offset: (params.page - 1) * params.limit,
+    });
+    return { items, page: params.page, limit: params.limit, total };
   }
 
   /** 404 (not 403) when the user can't see it, so we don't reveal that the order exists. */
   getVisible(user: PublicUser, id: string): Order {
-    const order = this.db.orders.find((o) => o.id === id);
+    const order = this.db.findOrder(id);
     if (!order || !canView(user, order)) throw new HttpError(404, 'Order not found');
     return order;
   }
 
   findById(id: string): Order | undefined {
-    return this.db.orders.find((o) => o.id === id);
+    return this.db.findOrder(id);
   }
 
   assign(orderId: string, agentId: string): Order {
     const order = this.findById(orderId);
     if (!order) throw new HttpError(404, 'Order not found');
-    const agent = this.db.users.find((u) => u.id === agentId && u.role === 'AGENT');
-    if (!agent) throw new HttpError(400, 'Agent not found');
+    const agent = this.db.findUserById(agentId);
+    if (agent?.role !== 'AGENT') throw new HttpError(400, 'Agent not found');
     return this.moveTo(order, 'ASSIGNED', { agentId });
   }
 
@@ -114,7 +113,7 @@ export class OrderService {
     return this.moveTo(order, 'PAID');
   }
 
-  private moveTo(order: Order, next: OrderStatus, extra: Partial<Order> = {}): Order {
+  private moveTo(order: Order, next: OrderStatus, extra: { agentId?: string } = {}): Order {
     if (!canTransition(order.status, next)) {
       throw new HttpError(409, `Cannot move an order from ${order.status} to ${next}`);
     }

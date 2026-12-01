@@ -80,7 +80,7 @@ describe('tracking socket', () => {
 
   /** Find a demo user by email, as the public shape that goes in a token. */
   function user(email: string): PublicUser {
-    const u = db.users.find((x) => x.email === email);
+    const u = db.findUserByEmail(email);
     if (!u) throw new Error(`No seed user ${email}`);
     return { id: u.id, name: u.name, email: u.email, role: u.role };
   }

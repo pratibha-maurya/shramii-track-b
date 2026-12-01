@@ -3,7 +3,7 @@
 A small part of Shramii, a delivery app. Customers place and pay for orders, an admin assigns them to delivery agents, and the customer watches the agent move on a map in real time.
 
 **Stack:** React 19 + TypeScript + Vite, React Router, React Query, React Hook Form + Zod, Tailwind CSS, Socket.IO, Leaflet.
-**Mock backend (written for this assignment):** Express + TypeScript, JSON-file storage, bcrypt + JWT, Socket.IO, Stripe test mode (optional).
+**Mock backend (written for this assignment):** Express + TypeScript, SQLite (Node's built-in `node:sqlite`), bcrypt + JWT, Socket.IO, Stripe test mode (optional).
 
 ```
 shramii/
@@ -133,7 +133,7 @@ cd client && PW_EXECUTABLE_PATH="C:/Program Files (x86)/Microsoft/Edge/Applicati
 - **No Stripe webhook.** The payment is confirmed when Stripe redirects the customer back to the app. In production a `checkout.session.completed` webhook should also be used, because a customer can close the tab before the redirect.
 - **The agent's real GPS is not used.** Track B says the mock server should push the location, so the server simulates the agent driving in a straight line from pickup to drop-off.
 - **Addresses are not geocoded.** A real geocoding service would need internet and would send customer addresses to a third party. Instead the server looks for a known city name in the address (Patna, Delhi, Bengaluru… see `server/src/orders/cityLocator.ts`), starts the route at that city's centre and picks a drop-off point about 3 km away. If no known city is found, it uses Mumbai. So the map shows the right city, but not the exact street.
-- **The data is stored in a JSON file, not a database.** The assignment allows this for the mock backend. A restart restarts the simulated route from the pickup point.
+- **The data is stored in SQLite, not PostgreSQL.** Track B allows SQLite for the mock backend. The schema is in `server/src/db/migrations.ts`. A restart restarts the simulated route from the pickup point.
 - **No refresh token.** The session lasts 2 hours, and after that the user logs in again.
 
 ## AI usage

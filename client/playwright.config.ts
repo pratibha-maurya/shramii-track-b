@@ -17,7 +17,7 @@ export default defineConfig({
       url: 'http://localhost:4000/api/health',
       reuseExistingServer: !process.env.CI,
       // Throwaway values for the test run only; a fresh data file each run.
-      env: { JWT_SECRET: 'e2e-only-secret', PAYMENT_MODE: 'mock', DATA_FILE: `data/e2e-${Date.now()}.json` },
+      env: { JWT_SECRET: 'e2e-only-secret', PAYMENT_MODE: 'mock', DATABASE_FILE: `data/e2e-${Date.now()}.db` },
     },
     { command: 'npm run dev', url: 'http://localhost:5173', reuseExistingServer: !process.env.CI },
   ],

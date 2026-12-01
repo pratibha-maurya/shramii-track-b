@@ -33,7 +33,7 @@ export function authRoutes(db: Database): Router {
 
   router.post('/signup', async (req, res) => {
     const input = signupSchema.parse(req.body);
-    if (db.users.some((u) => u.email === input.email)) {
+    if (db.findUserByEmail(input.email)) {
       throw new HttpError(409, 'An account with this email already exists');
     }
     const user = db.insertUser({
@@ -50,7 +50,7 @@ export function authRoutes(db: Database): Router {
 
   router.post('/login', async (req, res) => {
     const input = loginSchema.parse(req.body);
-    const user = db.users.find((u) => u.email === input.email);
+    const user = db.findUserByEmail(input.email);
     // Same message for "no such user" and "wrong password", so attackers can't discover emails.
     if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
       throw new HttpError(401, 'Invalid email or password');

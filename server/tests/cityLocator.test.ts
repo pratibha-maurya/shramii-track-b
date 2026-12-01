@@ -22,8 +22,10 @@ describe('cityCentreFor', () => {
 
 describe('OrderService.create', () => {
   it('starts the simulated route in the city of the delivery address', () => {
-    const service = new OrderService(new Database(':memory:'));
+    const db = new Database(':memory:');
     const customer: PublicUser = { id: 'c1', name: 'C', email: 'c@x.test', role: 'CUSTOMER' };
+    db.insertUser({ ...customer, passwordHash: 'x', createdAt: new Date().toISOString() }); // orders must belong to a real user
+    const service = new OrderService(db);
 
     const order = service.create(customer, { item: 'Parcel', address: '12 MG Road, Patna', amountRupees: 100 });
 

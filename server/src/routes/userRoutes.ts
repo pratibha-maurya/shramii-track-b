@@ -7,9 +7,7 @@ export function userRoutes(db: Database): Router {
 
   // Admin needs the list of agents to fill the "assign" dropdown.
   router.get('/agents', requireAuth, requireRole('ADMIN'), (_req, res) => {
-    const agents = db.users
-      .filter((u) => u.role === 'AGENT')
-      .map(({ id, name, email }) => ({ id, name, email }));
+    const agents = db.listUsersByRole('AGENT').map(({ id, name, email }) => ({ id, name, email }));
     res.json(agents);
   });
 

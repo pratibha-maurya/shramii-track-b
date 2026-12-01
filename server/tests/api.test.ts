@@ -61,7 +61,9 @@ describe('orders', () => {
     const paid = await customer.post('/api/payments/confirm').send({ orderId: order.id, sessionId }).expect(200);
     expect(paid.body.order.status).toBe('PAID');
 
-    const [agentUser] = (await admin.get('/api/users/agents').expect(200)).body;
+    const agents: { id: string; email: string }[] = (await admin.get('/api/users/agents').expect(200)).body;
+    const agentUser = agents.find((a) => a.email === 'agent@shramii.test');
+    if (!agentUser) throw new Error('seed agent missing');
     const assigned = await admin.patch(`/api/orders/${order.id}/assign`).send({ agentId: agentUser.id }).expect(200);
     expect(assigned.body.status).toBe('ASSIGNED');
 

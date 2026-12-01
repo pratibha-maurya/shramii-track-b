@@ -14,7 +14,7 @@ export const SEED_USERS: { name: string; email: string; password: string; role: 
 /** Adds the demo users if they are missing. Safe to call on every start. */
 export async function seedUsers(db: Database): Promise<void> {
   for (const seed of SEED_USERS) {
-    if (db.users.some((u) => u.email === seed.email)) continue;
+    if (db.findUserByEmail(seed.email)) continue;
     db.insertUser({
       id: randomUUID(),
       name: seed.name,

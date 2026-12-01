@@ -19,7 +19,9 @@ export const config = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '2h',
   // On Render the public URL is provided as RENDER_EXTERNAL_URL, so CLIENT_URL can stay unset there.
   clientUrl: process.env.CLIENT_URL ?? process.env.RENDER_EXTERNAL_URL ?? 'http://localhost:5173',
-  dataFile: process.env.DATA_FILE ?? 'data/db.json',
+  databaseFile: process.env.DATABASE_FILE ?? 'data/shramii.db',
+  /** Restaurant opening hours are local times in this zone (the server itself runs in UTC on Render). */
+  timeZone: process.env.TIME_ZONE ?? 'Asia/Kolkata',
   trackingIntervalMs: Number(process.env.TRACKING_INTERVAL_MS ?? 3000),
   /** Set in production to serve the built client from this server (e.g. ../client/dist). */
   staticDir: process.env.STATIC_DIR ?? '',

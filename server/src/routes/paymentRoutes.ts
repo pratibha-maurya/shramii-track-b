@@ -36,7 +36,7 @@ export function paymentRoutes(db: Database, orders: OrderService, provider: Paym
   router.post('/confirm', async (req, res) => {
     const { orderId, sessionId, testCard } = confirmSchema.parse(req.body);
     const order = orders.getVisible(currentUser(req), orderId);
-    const payment = db.payments.find((p) => p.sessionId === sessionId && p.orderId === order.id);
+    const payment = db.findPayment(sessionId, order.id);
     if (!payment) throw new HttpError(400, 'Unknown payment session');
 
     // Already handled (e.g. user refreshed the success page): don't process it twice.
@@ -47,10 +47,10 @@ export function paymentRoutes(db: Database, orders: OrderService, provider: Paym
 
     const result = await provider.verify(order, sessionId, testCard);
     if (!result.paid) {
-      db.updatePayment(payment.id, { status: 'FAILED' });
+      db.updatePaymentStatus(payment.id, 'FAILED');
       throw new HttpError(402, result.reason ?? 'Payment failed');
     }
-    db.updatePayment(payment.id, { status: 'SUCCEEDED' });
+    db.updatePaymentStatus(payment.id, 'SUCCEEDED');
     res.json({ status: 'SUCCEEDED', order: orders.markPaid(order.id) });
   });
 
