@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ordersApi } from '../../api/endpoints';
+import { ErrorMessage, errorMessage } from '../../components/Feedback';
 import { OrderListSection } from '../../components/OrderListSection';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import type { Agent, Order, OrderStatus } from '../../types';
@@ -28,6 +29,7 @@ export default function AdminDashboard() {
   // Wait until typing pauses before asking the server, instead of one request per key press.
   const q = useDebouncedValue(search.trim(), 300);
 
+  // Agents rarely change, so the list is cached for 5 minutes (staleTime).
   const agents = useQuery({ queryKey: ['agents'], queryFn: ordersApi.agents, staleTime: 5 * 60_000 });
   const agentList = agents.data;
   const renderActions = useCallback((order: Order) => <AdminActions order={order} agents={agentList ?? []} />, [agentList]);
@@ -35,6 +37,13 @@ export default function AdminDashboard() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold">All orders</h1>
+      {/* Without this the "Choose agent" dropdown would just be empty, with no explanation. */}
+      {agents.isError && (
+        <ErrorMessage
+          error={new Error(`Could not load the list of delivery agents (${errorMessage(agents.error)}). You cannot assign orders until this works.`)}
+          onRetry={() => void agents.refetch()}
+        />
+      )}
       <div className="flex flex-col gap-2 sm:flex-row">
         <input
           type="search"
