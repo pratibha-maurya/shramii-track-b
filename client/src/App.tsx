@@ -15,11 +15,13 @@ const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
 const AgentDashboard = lazy(() => import('./pages/agent/AgentDashboard'));
 const TrackOrderPage = lazy(() => import('./pages/TrackOrderPage'));
 const PaymentResultPage = lazy(() => import('./pages/customer/PaymentResultPage'));
+const HomePage = lazy(() => import('./pages/home/HomePage'));
+const RestaurantPage = lazy(() => import('./pages/restaurant/RestaurantPage'));
 
 function HomeRedirect() {
   const { user, loading } = useAuth();
   if (loading) return <FullPageSpinner />;
-  return <Navigate to={user ? homePath(user.role) : '/login'} replace />;
+  return <Navigate to={user ? homePath(user.role) : '/'} replace />;
 }
 
 export function App() {
@@ -29,6 +31,9 @@ export function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route element={<Layout />}>
+          {/* Public: anyone can browse restaurants and menus. */}
+          <Route path="/" element={<HomePage />} />
+          <Route path="/restaurants/:slug" element={<RestaurantPage />} />
           <Route element={<ProtectedRoute allow={['CUSTOMER']} />}>
             <Route path="/customer" element={<CustomerDashboard />} />
             <Route path="/customer/orders/:id" element={<TrackOrderPage />} />

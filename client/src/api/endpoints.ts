@@ -1,4 +1,4 @@
-import type { Agent, Order, OrderPage, OrderStatus, User } from '../types';
+import type { Agent, DishResult, FoodCategory, Order, OrderPage, OrderStatus, RestaurantDetail, RestaurantPage, User } from '../types';
 import { api, patchJson, postJson } from './http';
 import type { LoginInput, SignupInput } from '../schemas/auth';
 import type { CreateOrderInput } from '../schemas/order';
@@ -40,4 +40,32 @@ export const paymentsApi = {
   checkout: (orderId: string) => postJson<CheckoutResponse>('/payments/checkout', { orderId }),
   confirm: (orderId: string, sessionId: string, testCard?: string) =>
     postJson<{ status: 'SUCCEEDED'; order: Order }>('/payments/confirm', { orderId, sessionId, testCard }),
+};
+
+export type RestaurantSort = 'relevance' | 'rating' | 'delivery_time' | 'cost_low' | 'cost_high';
+
+export interface RestaurantFilters {
+  q?: string;
+  category?: string;
+  veg?: boolean;
+  openNow?: boolean;
+  minRating?: number;
+  maxDeliveryMinutes?: number;
+  sort?: RestaurantSort;
+}
+
+/** Builds the query string, leaving out filters that are not set. */
+function restaurantParams(filters: RestaurantFilters, page: number): string {
+  const params = new URLSearchParams({ page: String(page), limit: '12' });
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== '' && value !== false) params.set(key, String(value));
+  }
+  return params.toString();
+}
+
+export const catalogApi = {
+  categories: () => api<FoodCategory[]>('/catalog/categories'),
+  restaurants: (filters: RestaurantFilters, page: number) => api<RestaurantPage>(`/catalog/restaurants?${restaurantParams(filters, page)}`),
+  restaurant: (slug: string) => api<RestaurantDetail>(`/catalog/restaurants/${encodeURIComponent(slug)}`),
+  dishes: (q: string) => api<DishResult[]>(`/catalog/dishes?q=${encodeURIComponent(q)}`),
 };

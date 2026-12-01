@@ -1,4 +1,5 @@
 import { memo, type ReactNode } from 'react';
+import { formatAmount } from '../lib/format';
 import type { Order, OrderStatus } from '../types';
 
 const STATUS_STYLE: Record<OrderStatus, { badge: string; dot: string }> = {
@@ -17,9 +18,6 @@ export function StatusBadge({ status }: { status: OrderStatus }) {
     </span>
   );
 }
-
-const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
-export const formatAmount = (paise: number) => rupees.format(paise / 100);
 
 const placedOn = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 

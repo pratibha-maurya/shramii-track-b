@@ -5,7 +5,7 @@ import { orderKeys } from '../hooks/useOrders';
 import type { Order } from '../types';
 import { errorMessage } from './Feedback';
 import { buttonClass, secondaryButtonClass } from './FormField';
-import { formatAmount } from './OrderList';
+import { formatAmount } from '../lib/format';
 
 type PayState =
   | { kind: 'idle' }
