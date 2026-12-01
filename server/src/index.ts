@@ -21,7 +21,7 @@ async function main(): Promise<void> {
   const { io, simulator } = attachTracking(httpServer, orders);
 
   // After a restart, resume tracking for orders that are still out for delivery.
-  db.listOrdersByStatus('ASSIGNED').forEach((o) => simulator.start(o));
+  [...db.listOrdersByStatus('ASSIGNED'), ...db.listOrdersByStatus('PICKED_UP')].forEach((o) => simulator.start(o));
 
   httpServer.listen(config.port, () => {
     console.log(`Shramii mock API on http://localhost:${config.port} (payments: ${config.paymentMode})`);

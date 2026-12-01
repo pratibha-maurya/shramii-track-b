@@ -4,9 +4,9 @@ export type Role = (typeof ROLES)[number];
 /**
  * Every order moves along this line, one step at a time (see NEXT_STATUS in orderService.ts).
  * The Track B core flow CREATED → PAID → ASSIGNED → DELIVERED is still there, in the same order;
- * the restaurant's steps sit between PAID and ASSIGNED. A restaurant can reject a PAID order (→ CANCELLED).
+ * the restaurant's steps sit between PAID and ASSIGNED, and the agent collects the food (PICKED_UP) before delivering. A restaurant can reject a PAID order (→ CANCELLED).
  */
-export const ORDER_STATUSES = ['CREATED', 'PAID', 'ACCEPTED', 'PREPARING', 'READY', 'ASSIGNED', 'DELIVERED', 'CANCELLED'] as const;
+export const ORDER_STATUSES = ['CREATED', 'PAID', 'ACCEPTED', 'PREPARING', 'READY', 'ASSIGNED', 'PICKED_UP', 'DELIVERED', 'CANCELLED'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 /** ACTIVE: can use the app. PENDING: restaurant owner waiting for admin approval. REJECTED: not approved. BLOCKED: locked out. */
@@ -82,7 +82,11 @@ export interface Payment {
 
 export interface LocationPing extends LatLng {
   orderId: string;
-  /** 0..1 along the route, handy for showing progress. */
+  /** to_restaurant (ASSIGNED) or to_customer (PICKED_UP). */
+  leg: 'to_restaurant' | 'to_customer';
+  /** 'gps' = the agent's phone, 'simulated' = the server's fallback route. */
+  source: 'gps' | 'simulated';
+  /** 0..1 along the current leg. */
   progress: number;
   timestamp: string;
 }

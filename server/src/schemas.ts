@@ -145,3 +145,10 @@ export const dishUpdateSchema = z.object(dishFields).partial();
 export const userStatusSchema = z.object({
   status: z.enum(['ACTIVE', 'REJECTED', 'BLOCKED']),
 });
+
+/** One GPS reading from the agent's phone, sent over the WebSocket. */
+export const agentLocationSchema = z.object({
+  orderId: z.string().uuid(),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});

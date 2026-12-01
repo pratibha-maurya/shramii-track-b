@@ -13,7 +13,8 @@ const NEXT_STATUS: Record<OrderStatus, readonly OrderStatus[]> = {
   ACCEPTED: ['PREPARING'],
   PREPARING: ['READY'],
   READY: ['ASSIGNED'],
-  ASSIGNED: ['DELIVERED'],
+  ASSIGNED: ['PICKED_UP'],
+  PICKED_UP: ['DELIVERED'],
   DELIVERED: [],
   CANCELLED: [],
 };
@@ -130,6 +131,11 @@ export class OrderService {
   /** The restaurant can't take a paid order. The caller then refunds the payment. */
   reject(vendor: PublicUser, orderId: string, reason: string): Order {
     return this.moveTo(this.getVisible(vendor, orderId), 'CANCELLED', { cancelReason: reason });
+  }
+
+  /** The agent has collected the food at the restaurant. */
+  markPickedUp(agent: PublicUser, orderId: string): Order {
+    return this.moveTo(this.getVisible(agent, orderId), 'PICKED_UP');
   }
 
   markDelivered(agent: PublicUser, orderId: string): Order {

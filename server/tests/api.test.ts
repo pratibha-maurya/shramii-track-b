@@ -46,7 +46,7 @@ describe('orders', () => {
     await customer.get('/api/users/agents').expect(403);
   });
 
-  it('moves an order CREATED -> PAID -> ACCEPTED -> PREPARING -> READY -> ASSIGNED -> DELIVERED', async () => {
+  it('moves an order CREATED -> PAID -> ACCEPTED -> PREPARING -> READY -> ASSIGNED -> PICKED_UP -> DELIVERED', async () => {
     const customer = await loginAs('customer@shramii.test', 'Customer@123');
     const vendor = await loginAs('vendor@shramii.test', 'Vendor@123'); // owns Dum Darbar
     const admin = await loginAs('admin@shramii.test', 'Admin@123');
@@ -72,6 +72,8 @@ describe('orders', () => {
     const assigned = await admin.patch(`/api/orders/${order.id}/assign`).send({ agentId: agentUser.id }).expect(200);
     expect(assigned.body.status).toBe('ASSIGNED');
 
+    await agent.patch(`/api/orders/${order.id}/deliver`).expect(409); // must pick the food up first
+    expect((await agent.patch(`/api/orders/${order.id}/picked-up`).expect(200)).body.status).toBe('PICKED_UP');
     const delivered = await agent.patch(`/api/orders/${order.id}/deliver`).expect(200);
     expect(delivered.body.status).toBe('DELIVERED');
   });

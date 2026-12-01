@@ -5,7 +5,9 @@ import { AUTH_COOKIE, config } from '../config.js';
 import { verifyToken } from '../auth/jwt.js';
 import type { OrderService } from '../orders/orderService.js';
 import type { Order, PublicUser } from '../types.js';
-import { RouteSimulator } from './routeSimulator.js';
+import { distanceKm, SERVICE_AREA } from '../geo.js';
+import { agentLocationSchema } from '../schemas.js';
+import { legFor, RouteSimulator } from './routeSimulator.js';
 
 type Ack = (result: { ok: boolean; message?: string }) => void;
 
@@ -61,6 +63,19 @@ export function attachTracking(httpServer: HttpServer, orders: OrderService): { 
       if (typeof orderId === 'string') void socket.leave(room(orderId));
     });
 
+    // Real GPS from the assigned agent's phone. Everything is checked here: who sends it, for which order,
+    // in which status, and that the position is a real place in the delivery area.
+    socket.on('agent:location', (payload: unknown, ack?: Ack) => {
+      const parsed = agentLocationSchema.safeParse(payload);
+      const order = parsed.success ? orders.findById(parsed.data.orderId) : undefined;
+      if (!parsed.success || !order) return ack?.({ ok: false, message: 'Invalid location' });
+      if (user.role !== 'AGENT' || order.agentId !== user.id) return ack?.({ ok: false, message: 'Not your delivery' });
+      if (!legFor(order.status)) return ack?.({ ok: false, message: 'This order is not out for delivery' });
+      const here = { lat: parsed.data.lat, lng: parsed.data.lng };
+      if (distanceKm(here, SERVICE_AREA.centre) > SERVICE_AREA.radiusKm + 10) return ack?.({ ok: false, message: 'Location is outside the delivery area' });
+      ack?.({ ok: simulator.reportGps(order.id, here) });
+    });
+
     // A restaurant owner's dashboard: the server decides which restaurant (the one they own), never the browser.
     socket.on('restaurant:subscribe', (ack?: Ack) => {
       const restaurantId = user.role === 'VENDOR' ? orders.ownedRestaurantId(user) : undefined;
@@ -76,7 +91,7 @@ export function attachTracking(httpServer: HttpServer, orders: OrderService): { 
   // Start/stop the fake agent when an order's status changes, and tell everyone watching:
   // people on that order's page, and the restaurant's owner (e.g. "a new paid order has arrived").
   orders.events.on('status', (order: Order) => {
-    if (order.status === 'ASSIGNED') simulator.start(order);
+    if (legFor(order.status)) simulator.start(order); // ASSIGNED: ride to the restaurant; PICKED_UP: ride to the customer
     if (order.status === 'DELIVERED' || order.status === 'CANCELLED') simulator.stop(order.id);
     const event = { orderId: order.id, status: order.status };
     io.to(room(order.id)).emit('order:status', event);
