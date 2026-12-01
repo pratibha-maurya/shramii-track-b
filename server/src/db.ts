@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { MIGRATIONS } from './db/migrations.js';
-import type { Order, OrderItem, OrderStatus, Payment, PaymentStatus, Role, User } from './types.js';
+import type { Order, OrderItem, OrderStatus, Payment, PaymentStatus, Role, User, UserStatus } from './types.js';
 
 /** Row shapes exactly as SQLite returns them (snake_case columns). */
 interface UserRow {
@@ -12,6 +12,7 @@ interface UserRow {
   email: string;
   password_hash: string;
   role: Role;
+  status: UserStatus;
   created_at: string;
 }
 
@@ -33,6 +34,7 @@ interface OrderRow {
   restaurant_name: string | null;
   subtotal: number | null;
   delivery_fee: number | null;
+  cancel_reason: string | null;
 }
 
 interface OrderItemRow {
@@ -59,6 +61,7 @@ const toUser = (r: UserRow): User => ({
   email: r.email,
   passwordHash: r.password_hash,
   role: r.role,
+  status: r.status,
   createdAt: r.created_at,
 });
 
@@ -78,6 +81,7 @@ const toOrder = (r: OrderRow): Order => ({
   restaurantName: r.restaurant_name,
   subtotal: r.subtotal,
   deliveryFee: r.delivery_fee,
+  cancelReason: r.cancel_reason,
 });
 
 const toOrderItem = (r: OrderItemRow): OrderItem => ({
@@ -101,10 +105,11 @@ const toPayment = (r: PaymentRow): Payment => ({
   createdAt: r.created_at,
 });
 
-/** Filters for the order list. Exactly one of customerId / agentId is set for those roles; admins pass neither. */
+/** Filters for the order list. Customers, agents and restaurant owners get their own filter; admins pass none. */
 export interface OrderQuery {
   customerId?: string;
   agentId?: string;
+  restaurantId?: string;
   status?: OrderStatus;
   q?: string;
   limit: number;
@@ -126,8 +131,10 @@ export class Database {
   constructor(file: string) {
     if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
     this.sql = new DatabaseSync(file);
-    this.sql.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
+    // node:sqlite switches foreign-key checks ON by default; migrations must run with them OFF (see migrate()).
+    this.sql.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = OFF;');
     this.migrate();
+    this.sql.exec('PRAGMA foreign_keys = ON;');
   }
 
   /** Runs `fn` in one transaction: all of its writes are saved, or none are. */
@@ -143,6 +150,11 @@ export class Database {
     }
   }
 
+  /**
+   * Applies the migrations not yet run. Foreign-key checks are still OFF here (they are switched on
+   * after), because rebuilding a table, SQLite's way to change a column rule, needs them off.
+   * Afterwards foreign_key_check proves no row points at something that doesn't exist.
+   */
   private migrate(): void {
     const { user_version: applied } = this.sql.prepare('PRAGMA user_version').get() as { user_version: number };
     MIGRATIONS.slice(applied).forEach((migration, i) => {
@@ -151,14 +163,16 @@ export class Database {
         this.sql.exec(`PRAGMA user_version = ${applied + i + 1}`);
       });
     });
+    const broken = this.sql.prepare('PRAGMA foreign_key_check').all();
+    if (broken.length > 0) throw new Error(`Migration left ${broken.length} broken foreign keys`);
   }
 
   // ---- users -------------------------------------------------------------
 
   insertUser(user: User): User {
     this.sql
-      .prepare('INSERT INTO users (id, name, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(user.id, user.name, user.email, user.passwordHash, user.role, user.createdAt);
+      .prepare('INSERT INTO users (id, name, email, password_hash, role, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(user.id, user.name, user.email, user.passwordHash, user.role, user.status, user.createdAt);
     return user;
   }
 
@@ -172,9 +186,18 @@ export class Database {
     return row && toUser(row);
   }
 
-  listUsersByRole(role: Role): User[] {
-    const rows = this.sql.prepare('SELECT * FROM users WHERE role = ? ORDER BY name').all(role) as unknown as UserRow[];
+  /** Users of one role, optionally only those with one status (e.g. vendors waiting for approval). */
+  listUsersByRole(role: Role, status?: UserStatus): User[] {
+    const rows = (
+      status
+        ? this.sql.prepare('SELECT * FROM users WHERE role = ? AND status = ? ORDER BY created_at').all(role, status)
+        : this.sql.prepare('SELECT * FROM users WHERE role = ? ORDER BY name').all(role)
+    ) as unknown as UserRow[];
     return rows.map(toUser);
+  }
+
+  updateUserStatus(id: string, status: UserStatus): void {
+    this.sql.prepare('UPDATE users SET status = ? WHERE id = ?').run(status, id);
   }
 
   // ---- orders ------------------------------------------------------------
@@ -215,12 +238,20 @@ export class Database {
     return row && toOrder(row);
   }
 
-  /** Changes the status (and optionally the agent) and stamps updated_at. */
-  updateOrder(id: string, changes: { status: OrderStatus; agentId?: string }): Order | undefined {
+  /** Changes the status (and optionally the agent or the cancel reason) and stamps updated_at. */
+  updateOrder(id: string, changes: { status: OrderStatus; agentId?: string; cancelReason?: string }): Order | undefined {
     this.sql
-      .prepare('UPDATE orders SET status = ?, agent_id = COALESCE(?, agent_id), updated_at = ? WHERE id = ?')
-      .run(changes.status, changes.agentId ?? null, new Date().toISOString(), id);
+      .prepare(
+        'UPDATE orders SET status = ?, agent_id = COALESCE(?, agent_id), cancel_reason = COALESCE(?, cancel_reason), updated_at = ? WHERE id = ?',
+      )
+      .run(changes.status, changes.agentId ?? null, changes.cancelReason ?? null, new Date().toISOString(), id);
     return this.findOrder(id);
+  }
+
+  /** Id of the restaurant this user owns, if any (one restaurant per owner). */
+  restaurantIdOwnedBy(userId: string): string | undefined {
+    const row = this.sql.prepare('SELECT id FROM restaurants WHERE owner_id = ?').get(userId) as { id: string } | undefined;
+    return row?.id;
   }
 
   /** One page of orders plus the total count, filtered in SQL (never loads every row). */
@@ -229,6 +260,7 @@ export class Database {
     const params: SQLInputValue[] = [];
     if (query.customerId) { where.push('o.customer_id = ?'); params.push(query.customerId); }
     if (query.agentId) { where.push('o.agent_id = ?'); params.push(query.agentId); }
+    if (query.restaurantId) { where.push('o.restaurant_id = ?'); params.push(query.restaurantId); }
     if (query.status) { where.push('o.status = ?'); params.push(query.status); }
     if (query.q) {
       where.push("(o.item LIKE ? ESCAPE '\\' OR o.address LIKE ? ESCAPE '\\')");
@@ -265,5 +297,17 @@ export class Database {
 
   updatePaymentStatus(id: string, status: PaymentStatus): void {
     this.sql.prepare('UPDATE payments SET status = ? WHERE id = ?').run(status, id);
+  }
+
+  /** The payment that actually paid for this order and has not been refunded yet. */
+  findRefundablePayment(orderId: string): Payment | undefined {
+    const row = this.sql
+      .prepare("SELECT * FROM payments WHERE order_id = ? AND status = 'SUCCEEDED' AND refunded_at IS NULL")
+      .get(orderId) as PaymentRow | undefined;
+    return row && toPayment(row);
+  }
+
+  markPaymentRefunded(id: string): void {
+    this.sql.prepare('UPDATE payments SET refunded_at = ? WHERE id = ?').run(new Date().toISOString(), id);
   }
 }
