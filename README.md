@@ -51,6 +51,23 @@ Pay with card `4242 4242 4242 4242`, any future expiry date and any CVC. In both
 
 These accounts are created when the server starts. Anyone can sign up as a Customer or Agent; Admin accounts cannot be created through signup.
 
+## Deployment (Render)
+
+The app deploys as **one Render web service**: the Express server runs the API and the live-tracking WebSocket, and also serves the built React app. Keeping the page, the API and the socket on one origin means the httpOnly login cookie stays first-party. On two domains (for example Vercel plus Render), browsers would block it as a third-party cookie. The settings are in [`render.yaml`](render.yaml).
+
+1. Sign in at [render.com](https://render.com) with GitHub.
+2. Click **New → Blueprint** and pick this repository. Render reads `render.yaml`, creates the `shramii-track` service and generates a random `JWT_SECRET`.
+3. Click **Apply** and wait for the first deploy (a few minutes). The app is then live at the `https://….onrender.com` address Render shows.
+
+To try the production setup on your own machine first:
+
+```bash
+npm run build
+PORT=4100 NODE_ENV=production STATIC_DIR=../client/dist JWT_SECRET=any-long-string npm start   # then open http://localhost:4100
+```
+
+Limits of the free plan: the service sleeps after about 15 minutes without visits, and the first visit after that takes up to a minute. The JSON data file is reset on every restart or redeploy. The demo accounts above are created again automatically, but orders placed earlier are gone.
+
 ## Demo flow
 
 1. Log in as **customer**. Place an order. Click **Pay**, then **Pay now**. The order becomes PAID.
@@ -88,7 +105,8 @@ cd client && PW_EXECUTABLE_PATH="C:/Program Files (x86)/Microsoft/Edge/Applicati
 | Extra: backend (403 on wrong role, status flow, fake payment, data isolation) | `server/tests/api.test.ts` |
 | Extra: backend live tracking (socket login check, room access, positions, simulator) | `server/tests/tracking.test.ts` |
 | Extra: route starts in the city of the address | `server/tests/cityLocator.test.ts` |
-| Extra: clear JSON errors (broken JSON 400, body too large 413, unknown path 404) | `server/tests/api.test.ts` |
+| Extra: clear JSON errors (broken JSON 400, body too large 413, unknown path 404), and "who am I" when logged out | `server/tests/api.test.ts` |
+| Extra: production serving of the built app (page routes, asset caching, security policy) | `server/tests/staticClient.test.ts` |
 | Bonus: Playwright login → create order → pay | `client/e2e/order-flow.spec.ts` |
 
 ## What is done
@@ -100,7 +118,7 @@ cd client && PW_EXECUTABLE_PATH="C:/Program Files (x86)/Microsoft/Edge/Applicati
 - [x] **Orders:** the customer creates orders and sees a paginated list with their status. The admin searches and filters all orders and assigns PAID orders to an agent. The agent marks orders delivered. The status order CREATED → PAID → ASSIGNED → DELIVERED is enforced on the server.
 - [x] **Live tracking:** the server sends a moving location every 3 s over Socket.IO, and the Leaflet map shows it. The client reconnects on its own and joins the order's room again. The connection status is shown on screen.
 - [x] **Payment UI:** a Stripe test-mode checkout (or the offline mock) with loading, success and failure states and a retry button.
-- [x] **Quality:** the layout works on mobile and desktop. Every API call has a loading state and an error state. There are no `any` types (ESLint treats `any` as an error).
+- [x] **Quality:** the layout works on mobile, tablet and desktop (checked at 390, 820 and 1366 px wide). Every API call has a loading state and an error state. There are no `any` types (ESLint treats `any` as an error).
 - [x] **Tests:** the 3 required tests, plus the extra tests listed above.
 
 **Bonus:**
@@ -129,6 +147,7 @@ AI (Claude) was used to:
   - broken JSON and oversized request bodies returned 500 instead of 400 and 413;
   - the order and signup forms had no length limits, while the server did;
   - review notes were left in some code comments.
+- **Redesign the UI and prepare deployment.** New look across every page: green brand colour, cream background, Figtree and Bricolage Grotesque fonts, a split login/signup layout, an order progress bar and a map legend. It also made the server serve the built app in production (`server/src/http/staticClient.ts`, `render.yaml`), and changed "who am I?" to answer `user: null` instead of 401, so logged-out visits don't log console errors. Features and behaviour are otherwise unchanged. The look took general ideas (colours, fonts, spacing) from a public food-delivery demo site, but none of its layout, text or code.
 - **Run the app and git commands** (installing packages, running tests, committing and pushing).
 
 <!-- TODO before submitting: after you rewrite CONCEPTS.md yourself, update the line above to say so (only once it is true). -->

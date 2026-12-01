@@ -31,6 +31,8 @@ Six optimizations. Three of them have before/after numbers. Each measurement can
 
 The map page (`TrackOrderPage-*.js`, about 157 kB) and each dashboard (1–4 kB) now load only when they are needed.
 
+After the later visual redesign the first-visit numbers are 425.39 kB JS (132.86 kB gzip) and 25.34 kB CSS (5.73 kB gzip). The JS barely moved; the CSS grew because the new design uses more Tailwind classes. The split itself is unchanged.
+
 ## 2. The map is not re-rendered when a location arrives (before/after measurement)
 
 **Problem.** A new location arrives every 3 seconds. Keeping the position in React state and passing it to the map would re-render the whole map, with its tiles and markers, every time.
