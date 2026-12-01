@@ -6,6 +6,8 @@ services:
     name: shramii-track
     runtime: node
     plan: free
+    # Closest Render region to India, so live-tracking updates arrive with less delay.
+    region: singapore
     # Installs server + client packages (dev ones too: the build needs Vite, the start needs tsx) and builds the client.
     buildCommand: npm run deploy:build
     startCommand: npm start
