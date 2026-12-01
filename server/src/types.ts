@@ -34,6 +34,25 @@ export interface Order {
   dropoff: LatLng;
   createdAt: string;
   updatedAt: string;
+  /** Food orders: the restaurant and the bill. Null on the old free-text orders. */
+  restaurantId: string | null;
+  restaurantName: string | null;
+  subtotal: number | null;
+  deliveryFee: number | null;
+}
+
+/** A dish line on an order, copied from the menu at checkout. */
+export interface OrderItem {
+  menuItemId: string | null;
+  name: string;
+  price: number;
+  quantity: number;
+  isVeg: boolean;
+}
+
+/** Order page: the order plus what was in it. */
+export interface OrderDetail extends Order {
+  items: OrderItem[];
 }
 
 export type PaymentStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED';
@@ -109,4 +128,43 @@ export interface FoodCategory {
   slug: string;
   name: string;
   image: string;
+}
+
+// ---- Cart and addresses -------------------------------------------------
+
+export interface Address {
+  id: string;
+  label: string;
+  line1: string;
+  landmark: string | null;
+  city: string;
+  location: LatLng;
+}
+
+export interface CartLine {
+  menuItemId: string;
+  name: string;
+  price: number;
+  quantity: number;
+  isVeg: boolean;
+  image: string | null;
+  isAvailable: boolean;
+}
+
+/** Money for one checkout, always worked out on the server. */
+export interface Bill {
+  subtotal: number;
+  deliveryFee: number;
+  total: number;
+  distanceKm: number;
+  /** False when the address is too far from the restaurant. */
+  deliverable: boolean;
+}
+
+export interface Cart {
+  restaurant: Pick<RestaurantDetail, 'id' | 'slug' | 'name' | 'image' | 'area' | 'isOpen' | 'location'> | null;
+  items: CartLine[];
+  subtotal: number;
+  /** Present when an addressId was given and the cart is not empty. */
+  bill: Bill | null;
 }

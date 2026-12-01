@@ -95,4 +95,46 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX idx_menu_restaurant ON menu_items (restaurant_id, sort_order);
   CREATE INDEX idx_menu_category   ON menu_items (category);
   `,
+
+  // 3: delivery addresses, the cart, and food orders (which restaurant, which dishes, the bill).
+  `
+  CREATE TABLE addresses (
+    id          TEXT PRIMARY KEY,
+    user_id     TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    label       TEXT NOT NULL,                   -- "Home", "Work" …
+    line1       TEXT NOT NULL,                   -- flat / house, street
+    landmark    TEXT,
+    city        TEXT NOT NULL,
+    lat         REAL NOT NULL,                   -- the exact drop-off point the customer pinned on the map
+    lng         REAL NOT NULL,
+    created_at  TEXT NOT NULL
+  );
+  CREATE INDEX idx_addresses_user ON addresses (user_id, created_at);
+
+  -- One row per dish in a customer's cart. The cart's restaurant is the restaurant of these dishes.
+  CREATE TABLE cart_items (
+    customer_id   TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    menu_item_id  TEXT NOT NULL REFERENCES menu_items (id) ON DELETE CASCADE,
+    quantity      INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 20),
+    added_at      TEXT NOT NULL,
+    PRIMARY KEY (customer_id, menu_item_id)
+  );
+
+  ALTER TABLE orders ADD COLUMN restaurant_id TEXT REFERENCES restaurants (id);
+  ALTER TABLE orders ADD COLUMN subtotal INTEGER;       -- paise, dishes only
+  ALTER TABLE orders ADD COLUMN delivery_fee INTEGER;   -- paise
+  CREATE INDEX idx_orders_restaurant ON orders (restaurant_id, created_at);
+
+  -- What was ordered, copied from the menu at checkout: a later price change must not change old orders.
+  CREATE TABLE order_items (
+    id            TEXT PRIMARY KEY,
+    order_id      TEXT NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
+    menu_item_id  TEXT,
+    name          TEXT NOT NULL,
+    price         INTEGER NOT NULL,
+    quantity      INTEGER NOT NULL,
+    is_veg        INTEGER NOT NULL
+  );
+  CREATE INDEX idx_order_items_order ON order_items (order_id);
+  `,
 ];

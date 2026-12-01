@@ -9,6 +9,7 @@ import { OrderService } from '../src/orders/orderService.js';
 import { pointAlong, RouteSimulator } from '../src/realtime/routeSimulator.js';
 import { attachTracking } from '../src/realtime/trackingSocket.js';
 import { seedUsers } from '../src/seed.js';
+import { insertOrder } from './helpers.js';
 import type { LocationPing, Order, PublicUser } from '../src/types.js';
 
 const pickup = { lat: 19.0, lng: 72.8 };
@@ -102,7 +103,7 @@ describe('tracking socket', () => {
 
   /** A paid order of the demo customer, ready to be assigned. */
   function paidOrder(): Order {
-    const order = orders.create(user('customer@shramii.test'), { item: 'Milk', address: '1 Marine Drive', amountRupees: 60 });
+    const order = insertOrder(db, user('customer@shramii.test').id);
     return orders.markPaid(order.id);
   }
 

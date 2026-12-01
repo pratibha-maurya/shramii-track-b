@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { currentUser, requireAuth, requireRole } from '../auth/middleware.js';
+import type { CheckoutService } from '../orders/checkoutService.js';
 import type { OrderService } from '../orders/orderService.js';
-import { assignSchema, createOrderSchema, listOrdersQuery } from '../schemas.js';
+import { assignSchema, listOrdersQuery, placeOrderSchema } from '../schemas.js';
 
-export function orderRoutes(orders: OrderService): Router {
+export function orderRoutes(orders: OrderService, checkout: CheckoutService): Router {
   const router = Router();
   router.use(requireAuth);
 
@@ -13,12 +14,13 @@ export function orderRoutes(orders: OrderService): Router {
   });
 
   router.get('/:id', (req, res) => {
-    res.json(orders.getVisible(currentUser(req), req.params.id as string));
+    res.json(orders.getDetail(currentUser(req), req.params.id as string));
   });
 
+  // Checkout: the order is built from the customer's cart on the server; the body only names the address.
   router.post('/', requireRole('CUSTOMER'), (req, res) => {
-    const order = orders.create(currentUser(req), createOrderSchema.parse(req.body));
-    res.status(201).json(order);
+    const { addressId } = placeOrderSchema.parse(req.body);
+    res.status(201).json(checkout.placeOrder(currentUser(req), addressId));
   });
 
   router.patch('/:id/assign', requireRole('ADMIN'), (req, res) => {

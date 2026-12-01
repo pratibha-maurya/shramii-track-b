@@ -1,9 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import type { Database } from '../db.js';
 import { HttpError } from '../http/errors.js';
-import type { LatLng, Order, OrderStatus, PublicUser } from '../types.js';
-import { cityCentreFor } from './cityLocator.js';
+import type { Order, OrderDetail, OrderStatus, PublicUser } from '../types.js';
 
 /** The only allowed status moves. Anything else is rejected. */
 const NEXT_STATUS: Record<OrderStatus, OrderStatus | null> = {
@@ -22,12 +20,6 @@ export function canView(user: PublicUser, order: Order): boolean {
   if (user.role === 'ADMIN') return true;
   if (user.role === 'AGENT') return order.agentId === user.id;
   return order.customerId === user.id;
-}
-
-/** The simulated drop-off is a random point near the pickup (roughly ±3 km). */
-function randomPointNear(centre: LatLng): LatLng {
-  const offset = () => (Math.random() - 0.5) * 0.06;
-  return { lat: centre.lat + offset(), lng: centre.lng + offset() };
 }
 
 export interface ListParams {
@@ -50,25 +42,6 @@ export class OrderService {
 
   constructor(private readonly db: Database) {}
 
-  create(customer: PublicUser, input: { item: string; address: string; amountRupees: number }): Order {
-    const now = new Date().toISOString();
-    // Pickup hub = centre of the city named in the address, so a Patna order is tracked in Patna.
-    const pickup = cityCentreFor(input.address);
-    return this.db.insertOrder({
-      id: randomUUID(),
-      customerId: customer.id,
-      agentId: null,
-      item: input.item,
-      address: input.address,
-      amount: Math.round(input.amountRupees * 100),
-      status: 'CREATED',
-      pickup,
-      dropoff: randomPointNear(pickup),
-      createdAt: now,
-      updatedAt: now,
-    });
-  }
-
   list(user: PublicUser, params: ListParams): OrderPage {
     // Scope by role in SQL: admins see everything, agents their assigned orders, customers their own.
     const { items, total } = this.db.listOrders({
@@ -87,6 +60,12 @@ export class OrderService {
     const order = this.db.findOrder(id);
     if (!order || !canView(user, order)) throw new HttpError(404, 'Order not found');
     return order;
+  }
+
+  /** Order page: the order plus its dishes. Same visibility rule as getVisible. */
+  getDetail(user: PublicUser, id: string): OrderDetail {
+    const order = this.getVisible(user, id);
+    return { ...order, items: this.db.listOrderItems(order.id) };
   }
 
   findById(id: string): Order | undefined {

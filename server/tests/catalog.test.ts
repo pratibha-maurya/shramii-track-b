@@ -10,6 +10,7 @@ import { seedCatalog, SEED_RESTAURANTS } from '../src/catalog/seedCatalog.js';
 import { Database } from '../src/db.js';
 import { OrderService } from '../src/orders/orderService.js';
 import { MockPaymentProvider } from '../src/payments/paymentProvider.js';
+import { LUNCHTIME } from './helpers.js';
 
 let db: Database;
 let catalog: CatalogRepository;
@@ -83,7 +84,7 @@ describe('opening hours', () => {
 });
 
 describe('catalogue API (public, no login)', () => {
-  const app = () => createApp({ db, orders: new OrderService(db), payments: new MockPaymentProvider() });
+  const app = () => createApp({ db, orders: new OrderService(db), payments: new MockPaymentProvider(), clock: LUNCHTIME });
 
   it('lists restaurants without a login', async () => {
     const res = await request(app()).get('/api/catalog/restaurants?veg=true&limit=3').expect(200);

@@ -5,13 +5,14 @@ import { Database } from './db.js';
 import { OrderService } from './orders/orderService.js';
 import { createPaymentProvider } from './payments/paymentProvider.js';
 import { attachTracking } from './realtime/trackingSocket.js';
-import { seedUsers } from './seed.js';
+import { seedDemoAddress, seedUsers } from './seed.js';
 import { seedCatalog } from './catalog/seedCatalog.js';
 
 async function main(): Promise<void> {
   const db = new Database(config.databaseFile);
   await seedUsers(db);
   seedCatalog(db);
+  seedDemoAddress(db);
 
   const orders = new OrderService(db);
   const app = createApp({ db, orders, payments: createPaymentProvider() });

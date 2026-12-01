@@ -1,8 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { MIGRATIONS } from './db/migrations.js';
-import type { Order, OrderStatus, Payment, PaymentStatus, Role, User } from './types.js';
+import type { Order, OrderItem, OrderStatus, Payment, PaymentStatus, Role, User } from './types.js';
 
 /** Row shapes exactly as SQLite returns them (snake_case columns). */
 interface UserRow {
@@ -28,6 +29,18 @@ interface OrderRow {
   dropoff_lng: number;
   created_at: string;
   updated_at: string;
+  restaurant_id: string | null;
+  restaurant_name: string | null;
+  subtotal: number | null;
+  delivery_fee: number | null;
+}
+
+interface OrderItemRow {
+  menu_item_id: string | null;
+  name: string;
+  price: number;
+  quantity: number;
+  is_veg: number;
 }
 
 interface PaymentRow {
@@ -61,7 +74,22 @@ const toOrder = (r: OrderRow): Order => ({
   dropoff: { lat: r.dropoff_lat, lng: r.dropoff_lng },
   createdAt: r.created_at,
   updatedAt: r.updated_at,
+  restaurantId: r.restaurant_id,
+  restaurantName: r.restaurant_name,
+  subtotal: r.subtotal,
+  deliveryFee: r.delivery_fee,
 });
+
+const toOrderItem = (r: OrderItemRow): OrderItem => ({
+  menuItemId: r.menu_item_id,
+  name: r.name,
+  price: r.price,
+  quantity: r.quantity,
+  isVeg: r.is_veg === 1,
+});
+
+/** Orders are always read with their restaurant's name, in the same query (no extra query per order). */
+const ORDER_SELECT = 'SELECT o.*, r.name AS restaurant_name FROM orders o LEFT JOIN restaurants r ON r.id = o.restaurant_id';
 
 const toPayment = (r: PaymentRow): Payment => ({
   id: r.id,
@@ -154,19 +182,36 @@ export class Database {
   insertOrder(order: Order): Order {
     this.sql
       .prepare(
-        `INSERT INTO orders (id, customer_id, agent_id, item, address, amount, status,
-           pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO orders (id, customer_id, agent_id, item, address, amount, status, pickup_lat, pickup_lng,
+           dropoff_lat, dropoff_lng, created_at, updated_at, restaurant_id, subtotal, delivery_fee)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         order.id, order.customerId, order.agentId, order.item, order.address, order.amount, order.status,
         order.pickup.lat, order.pickup.lng, order.dropoff.lat, order.dropoff.lng, order.createdAt, order.updatedAt,
+        order.restaurantId, order.subtotal, order.deliveryFee,
       );
     return order;
   }
 
+  insertOrderItems(orderId: string, items: OrderItem[]): void {
+    const insert = this.sql.prepare(
+      'INSERT INTO order_items (id, order_id, menu_item_id, name, price, quantity, is_veg) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    );
+    for (const item of items) {
+      insert.run(randomUUID(), orderId, item.menuItemId, item.name, item.price, item.quantity, item.isVeg ? 1 : 0);
+    }
+  }
+
+  listOrderItems(orderId: string): OrderItem[] {
+    const rows = this.sql
+      .prepare('SELECT menu_item_id, name, price, quantity, is_veg FROM order_items WHERE order_id = ? ORDER BY rowid')
+      .all(orderId) as unknown as OrderItemRow[];
+    return rows.map(toOrderItem);
+  }
+
   findOrder(id: string): Order | undefined {
-    const row = this.sql.prepare('SELECT * FROM orders WHERE id = ?').get(id) as OrderRow | undefined;
+    const row = this.sql.prepare(`${ORDER_SELECT} WHERE o.id = ?`).get(id) as OrderRow | undefined;
     return row && toOrder(row);
   }
 
@@ -182,23 +227,23 @@ export class Database {
   listOrders(query: OrderQuery): { items: Order[]; total: number } {
     const where: string[] = [];
     const params: SQLInputValue[] = [];
-    if (query.customerId) { where.push('customer_id = ?'); params.push(query.customerId); }
-    if (query.agentId) { where.push('agent_id = ?'); params.push(query.agentId); }
-    if (query.status) { where.push('status = ?'); params.push(query.status); }
+    if (query.customerId) { where.push('o.customer_id = ?'); params.push(query.customerId); }
+    if (query.agentId) { where.push('o.agent_id = ?'); params.push(query.agentId); }
+    if (query.status) { where.push('o.status = ?'); params.push(query.status); }
     if (query.q) {
-      where.push("(item LIKE ? ESCAPE '\\' OR address LIKE ? ESCAPE '\\')");
+      where.push("(o.item LIKE ? ESCAPE '\\' OR o.address LIKE ? ESCAPE '\\')");
       params.push(likePattern(query.q), likePattern(query.q));
     }
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    const { total } = this.sql.prepare(`SELECT COUNT(*) AS total FROM orders ${whereSql}`).get(...params) as { total: number };
+    const { total } = this.sql.prepare(`SELECT COUNT(*) AS total FROM orders o ${whereSql}`).get(...params) as { total: number };
     const rows = this.sql
-      .prepare(`SELECT * FROM orders ${whereSql} ORDER BY created_at DESC LIMIT ? OFFSET ?`)
+      .prepare(`${ORDER_SELECT} ${whereSql} ORDER BY o.created_at DESC LIMIT ? OFFSET ?`)
       .all(...params, query.limit, query.offset) as unknown as OrderRow[];
     return { items: rows.map(toOrder), total };
   }
 
   listOrdersByStatus(status: OrderStatus): Order[] {
-    const rows = this.sql.prepare('SELECT * FROM orders WHERE status = ?').all(status) as unknown as OrderRow[];
+    const rows = this.sql.prepare(`${ORDER_SELECT} WHERE o.status = ?`).all(status) as unknown as OrderRow[];
     return rows.map(toOrder);
   }
 

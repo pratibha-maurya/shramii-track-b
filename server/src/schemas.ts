@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CATEGORY_SLUGS } from './catalog/categories.js';
 import { RESTAURANT_SORTS } from './catalog/catalogRepository.js';
+import { MAX_QUANTITY } from './cart/cartService.js';
 import { ORDER_STATUSES } from './types.js';
 
 const email = z.string().trim().toLowerCase().email('Enter a valid email');
@@ -22,11 +23,29 @@ export const signupSchema = z.object({
   role: z.enum(['CUSTOMER', 'AGENT']).default('CUSTOMER'),
 });
 
-export const createOrderSchema = z.object({
-  item: z.string().trim().min(2, 'Describe the item').max(100),
-  address: z.string().trim().min(5, 'Enter the full address').max(200),
-  /** Rupees from the form; converted to paise on the server. */
-  amountRupees: z.number().positive('Amount must be more than 0').max(100000),
+export const placeOrderSchema = z.object({
+  addressId: z.string().uuid('Choose a delivery address'),
+});
+
+export const cartItemSchema = z.object({
+  menuItemId: z.string().uuid(),
+  quantity: z.number().int().min(0).max(MAX_QUANTITY, `At most ${MAX_QUANTITY} of one dish`),
+  /** true = empty a cart from another restaurant first. */
+  replace: z.boolean().optional(),
+});
+
+export const cartQuery = z.object({
+  addressId: z.string().uuid().optional(),
+});
+
+export const addressSchema = z.object({
+  label: z.string().trim().min(1, 'Give the address a name, e.g. Home').max(30),
+  line1: z.string().trim().min(5, 'Enter flat / house and street').max(120),
+  landmark: z.string().trim().max(80).optional(),
+  location: z.object({
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+  }),
 });
 
 export const listOrdersQuery = z.object({

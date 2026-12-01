@@ -1,8 +1,7 @@
 import { Router } from 'express';
 import { FOOD_CATEGORIES } from '../catalog/categories.js';
 import type { CatalogRepository } from '../catalog/catalogRepository.js';
-import { localTime } from '../catalog/openingHours.js';
-import { config } from '../config.js';
+import { localNow, type Clock } from '../clock.js';
 import { HttpError } from '../http/errors.js';
 import { dishSearchQuery, restaurantListQuery } from '../schemas.js';
 
@@ -10,9 +9,9 @@ import { dishSearchQuery, restaurantListQuery } from '../schemas.js';
  * Public, read-only catalogue: anyone can browse restaurants and menus without logging in,
  * like the big food apps. Logging in is needed only to order.
  */
-export function catalogRoutes(catalog: CatalogRepository, clock: () => Date = () => new Date()): Router {
+export function catalogRoutes(catalog: CatalogRepository, clock: Clock): Router {
   const router = Router();
-  const now = () => localTime(clock(), config.timeZone);
+  const now = () => localNow(clock);
 
   router.get('/categories', (_req, res) => {
     const inUse = catalog.categoriesInUse();

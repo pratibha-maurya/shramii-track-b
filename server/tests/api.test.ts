@@ -1,17 +1,14 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createApp } from '../src/app.js';
-import { Database } from '../src/db.js';
-import { OrderService } from '../src/orders/orderService.js';
-import { MockPaymentProvider } from '../src/payments/paymentProvider.js';
-import { seedUsers } from '../src/seed.js';
+import type { createApp } from '../src/app.js';
+import type { Database } from '../src/db.js';
+import { placeFoodOrder, setupApp } from './helpers.js';
 
 let app: ReturnType<typeof createApp>;
+let db: Database;
 
 beforeEach(async () => {
-  const db = new Database(':memory:');
-  await seedUsers(db);
-  app = createApp({ db, orders: new OrderService(db), payments: new MockPaymentProvider() });
+  ({ app, db } = await setupApp());
 });
 
 /** Logs in and returns an agent that keeps the auth cookie, like a browser would. */
@@ -54,7 +51,7 @@ describe('orders', () => {
     const admin = await loginAs('admin@shramii.test', 'Admin@123');
     const agent = await loginAs('agent@shramii.test', 'Agent@123');
 
-    const order = (await customer.post('/api/orders').send({ item: 'Groceries', address: '12 MG Road, Mumbai', amountRupees: 250 }).expect(201)).body;
+    const order = await placeFoodOrder(db, customer);
     expect(order.status).toBe('CREATED');
 
     const { sessionId } = (await customer.post('/api/payments/checkout').send({ orderId: order.id }).expect(200)).body;
@@ -73,13 +70,13 @@ describe('orders', () => {
 
   it('rejects a payment session the server never created', async () => {
     const customer = await loginAs('customer@shramii.test', 'Customer@123');
-    const order = (await customer.post('/api/orders').send({ item: 'Shoes', address: '4 Linking Rd, Mumbai', amountRupees: 999 })).body;
+    const order = await placeFoodOrder(db, customer);
     await customer.post('/api/payments/confirm').send({ orderId: order.id, sessionId: 'fake_session' }).expect(400);
   });
 
   it('hides one customer\'s order from another customer', async () => {
     const customer = await loginAs('customer@shramii.test', 'Customer@123');
-    const order = (await customer.post('/api/orders').send({ item: 'Books', address: '9 Hill Rd, Mumbai', amountRupees: 300 })).body;
+    const order = await placeFoodOrder(db, customer);
 
     const other = request.agent(app);
     await other.post('/api/auth/signup').send({ name: 'Other', email: 'other@x.com', password: 'Password1' }).expect(201);

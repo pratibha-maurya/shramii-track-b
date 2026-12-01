@@ -14,6 +14,11 @@ import { paymentRoutes } from './routes/paymentRoutes.js';
 import { userRoutes } from './routes/userRoutes.js';
 import { catalogRoutes } from './routes/catalogRoutes.js';
 import { CatalogRepository } from './catalog/catalogRepository.js';
+import { AddressService } from './addresses/addressService.js';
+import { CartService } from './cart/cartService.js';
+import { systemClock, type Clock } from './clock.js';
+import { CheckoutService } from './orders/checkoutService.js';
+import { cartRoutes } from './routes/cartRoutes.js';
 
 export interface AppDeps {
   db: Database;
@@ -21,11 +26,16 @@ export interface AppDeps {
   payments: PaymentProvider;
   /** Folder with the built React app. Empty in development, where Vite serves the page. */
   staticDir?: string;
+  /** Source of "now" for opening hours. Tests pass a fixed clock. */
+  clock?: Clock;
 }
 
 /** Builds the Express app without starting it, so tests can call it with supertest. */
-export function createApp({ db, orders, payments, staticDir = config.staticDir }: AppDeps): Express {
+export function createApp({ db, orders, payments, staticDir = config.staticDir, clock = systemClock }: AppDeps): Express {
   const app = express();
+  const cart = new CartService(db, clock);
+  const addresses = new AddressService(db);
+  const checkout = new CheckoutService(db, cart, addresses);
   // Render (and most hosts) put a proxy in front of the app; trust its X-Forwarded-* headers.
   if (config.isProduction) app.set('trust proxy', 1);
   app.use(
@@ -48,10 +58,11 @@ export function createApp({ db, orders, payments, staticDir = config.staticDir }
     res.json({ ok: true });
   });
   app.use('/api/auth', authRoutes(db));
-  app.use('/api/orders', orderRoutes(orders));
+  app.use('/api/orders', orderRoutes(orders, checkout));
   app.use('/api/users', userRoutes(db));
   app.use('/api/payments', paymentRoutes(db, orders, payments));
-  app.use('/api/catalog', catalogRoutes(new CatalogRepository(db)));
+  app.use('/api/catalog', catalogRoutes(new CatalogRepository(db), clock));
+  app.use('/api', cartRoutes(cart, checkout, addresses));
 
   app.use('/api', notFoundHandler);
   if (staticDir) serveClient(app, staticDir);

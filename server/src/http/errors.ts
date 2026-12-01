@@ -6,6 +6,8 @@ export class HttpError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    /** Optional machine-readable reason the UI can react to, e.g. 'CART_HAS_OTHER_RESTAURANT'. */
+    public readonly code?: string,
   ) {
     super(message);
   }
@@ -30,7 +32,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
   if (err instanceof HttpError) {
-    res.status(err.status).json({ message: err.message });
+    res.status(err.status).json({ message: err.message, code: err.code });
     return;
   }
   // express.json() marks its own errors with a 4xx status: broken JSON (400) or a body over the limit (413).

@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
+import { AddressService } from './addresses/addressService.js';
 import type { Database } from './db.js';
 import type { Role } from './types.js';
 
@@ -24,4 +25,18 @@ export async function seedUsers(db: Database): Promise<void> {
       createdAt: new Date().toISOString(),
     });
   }
+}
+
+/** Gives the demo customer one saved address (if they have none), so a demo can go straight to checkout. */
+export function seedDemoAddress(db: Database): void {
+  const customer = db.findUserByEmail('customer@shramii.test');
+  if (!customer) return;
+  const addresses = new AddressService(db);
+  if (addresses.list(customer.id).length > 0) return;
+  addresses.create(customer.id, {
+    label: 'Home',
+    line1: 'Flat 4B, Sunrise Apartments, Boring Road',
+    landmark: 'Near Patna Women’s College',
+    location: { lat: 25.6118, lng: 85.1205 },
+  });
 }
