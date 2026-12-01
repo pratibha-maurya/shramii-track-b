@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { CATEGORY_SLUGS } from './catalog/categories.js';
+import { RESTAURANT_SORTS } from './catalog/catalogRepository.js';
 import { ORDER_STATUSES } from './types.js';
 
 const email = z.string().trim().toLowerCase().email('Enter a valid email');
@@ -47,4 +49,26 @@ export const confirmSchema = z.object({
   sessionId: z.string().min(1),
   /** Only used in mock mode, to mimic Stripe's test cards (success vs decline). */
   testCard: z.string().regex(/^\d{16}$/).optional(),
+});
+
+/** "true"/"1" from a query string → true; anything else (or missing) → undefined. */
+const queryFlag = z
+  .enum(['true', 'false', '1', '0'])
+  .optional()
+  .transform((v) => (v === 'true' || v === '1' ? true : undefined));
+
+export const restaurantListQuery = z.object({
+  q: z.string().trim().max(50).optional(),
+  category: z.enum(CATEGORY_SLUGS).optional(),
+  veg: queryFlag,
+  openNow: queryFlag,
+  minRating: z.coerce.number().min(0).max(5).optional(),
+  maxDeliveryMinutes: z.coerce.number().int().min(5).max(120).optional(),
+  sort: z.enum(RESTAURANT_SORTS).default('relevance'),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(24).default(12),
+});
+
+export const dishSearchQuery = z.object({
+  q: z.string().trim().min(2, 'Type at least 2 characters').max(50),
 });

@@ -12,6 +12,8 @@ import { authRoutes } from './routes/authRoutes.js';
 import { orderRoutes } from './routes/orderRoutes.js';
 import { paymentRoutes } from './routes/paymentRoutes.js';
 import { userRoutes } from './routes/userRoutes.js';
+import { catalogRoutes } from './routes/catalogRoutes.js';
+import { CatalogRepository } from './catalog/catalogRepository.js';
 
 export interface AppDeps {
   db: Database;
@@ -49,6 +51,7 @@ export function createApp({ db, orders, payments, staticDir = config.staticDir }
   app.use('/api/orders', orderRoutes(orders));
   app.use('/api/users', userRoutes(db));
   app.use('/api/payments', paymentRoutes(db, orders, payments));
+  app.use('/api/catalog', catalogRoutes(new CatalogRepository(db)));
 
   app.use('/api', notFoundHandler);
   if (staticDir) serveClient(app, staticDir);

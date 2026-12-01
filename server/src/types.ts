@@ -55,3 +55,58 @@ export interface LocationPing extends LatLng {
   progress: number;
   timestamp: string;
 }
+
+// ---- Catalogue (restaurants and menus) ---------------------------------
+
+/** A restaurant as shown in lists and cards. */
+export interface RestaurantSummary {
+  id: string;
+  slug: string;
+  name: string;
+  cuisines: string[];
+  image: string;
+  area: string;
+  city: string;
+  rating: number;
+  ratingCount: number;
+  /** Paise, like every other amount. */
+  costForTwo: number;
+  deliveryMinutes: number;
+  pureVeg: boolean;
+  /** 'HH:MM' in the restaurant's local time. */
+  opensAt: string;
+  closesAt: string;
+  /** Accepting orders and inside its opening hours right now. */
+  isOpen: boolean;
+}
+
+export interface MenuItem {
+  id: string;
+  restaurantId: string;
+  name: string;
+  description: string;
+  /** Food category slug, e.g. "biryani". */
+  category: string;
+  /** Heading on the restaurant's own menu, e.g. "Starters". */
+  section: string;
+  price: number;
+  isVeg: boolean;
+  image: string | null;
+  isAvailable: boolean;
+  isBestseller: boolean;
+}
+
+/** Full restaurant page: summary + details + menu. */
+export interface RestaurantDetail extends RestaurantSummary {
+  description: string;
+  address: string;
+  location: LatLng;
+  acceptingOrders: boolean;
+  menu: MenuItem[];
+}
+
+export interface FoodCategory {
+  slug: string;
+  name: string;
+  image: string;
+}

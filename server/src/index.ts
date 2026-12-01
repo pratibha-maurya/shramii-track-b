@@ -6,10 +6,12 @@ import { OrderService } from './orders/orderService.js';
 import { createPaymentProvider } from './payments/paymentProvider.js';
 import { attachTracking } from './realtime/trackingSocket.js';
 import { seedUsers } from './seed.js';
+import { seedCatalog } from './catalog/seedCatalog.js';
 
 async function main(): Promise<void> {
-  const db = new Database(config.dataFile);
+  const db = new Database(config.databaseFile);
   await seedUsers(db);
+  seedCatalog(db);
 
   const orders = new OrderService(db);
   const app = createApp({ db, orders, payments: createPaymentProvider() });
@@ -17,7 +19,7 @@ async function main(): Promise<void> {
   const { io, simulator } = attachTracking(httpServer, orders);
 
   // After a restart, resume tracking for orders that are still out for delivery.
-  db.orders.filter((o) => o.status === 'ASSIGNED').forEach((o) => simulator.start(o));
+  db.listOrdersByStatus('ASSIGNED').forEach((o) => simulator.start(o));
 
   httpServer.listen(config.port, () => {
     console.log(`Shramii mock API on http://localhost:${config.port} (payments: ${config.paymentMode})`);
