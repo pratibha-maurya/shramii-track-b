@@ -46,8 +46,9 @@ describe('orders', () => {
     await customer.get('/api/users/agents').expect(403);
   });
 
-  it('moves an order CREATED -> PAID -> ASSIGNED -> DELIVERED', async () => {
+  it('moves an order CREATED -> PAID -> ACCEPTED -> PREPARING -> READY -> ASSIGNED -> DELIVERED', async () => {
     const customer = await loginAs('customer@shramii.test', 'Customer@123');
+    const vendor = await loginAs('vendor@shramii.test', 'Vendor@123'); // owns Dum Darbar
     const admin = await loginAs('admin@shramii.test', 'Admin@123');
     const agent = await loginAs('agent@shramii.test', 'Agent@123');
 
@@ -57,6 +58,13 @@ describe('orders', () => {
     const { sessionId } = (await customer.post('/api/payments/checkout').send({ orderId: order.id }).expect(200)).body;
     const paid = await customer.post('/api/payments/confirm').send({ orderId: order.id, sessionId }).expect(200);
     expect(paid.body.order.status).toBe('PAID');
+
+    // The admin can't assign an agent before the food is ready.
+    await admin.patch(`/api/orders/${order.id}/assign`).send({ agentId: (await admin.get('/api/users/agents')).body[0].id }).expect(409);
+
+    for (const [step, status] of [['accept', 'ACCEPTED'], ['preparing', 'PREPARING'], ['ready', 'READY']]) {
+      expect((await vendor.patch(`/api/orders/${order.id}/${step}`).expect(200)).body.status).toBe(status);
+    }
 
     const agents: { id: string; email: string }[] = (await admin.get('/api/users/agents').expect(200)).body;
     const agentUser = agents.find((a) => a.email === 'agent@shramii.test');

@@ -1,8 +1,17 @@
-export const ROLES = ['ADMIN', 'AGENT', 'CUSTOMER'] as const;
+export const ROLES = ['ADMIN', 'AGENT', 'CUSTOMER', 'VENDOR'] as const;
 export type Role = (typeof ROLES)[number];
 
-export const ORDER_STATUSES = ['CREATED', 'PAID', 'ASSIGNED', 'DELIVERED'] as const;
+/**
+ * Every order moves along this line, one step at a time (see NEXT_STATUS in orderService.ts).
+ * The Track B core flow CREATED → PAID → ASSIGNED → DELIVERED is still there, in the same order;
+ * the restaurant's steps sit between PAID and ASSIGNED. A restaurant can reject a PAID order (→ CANCELLED).
+ */
+export const ORDER_STATUSES = ['CREATED', 'PAID', 'ACCEPTED', 'PREPARING', 'READY', 'ASSIGNED', 'DELIVERED', 'CANCELLED'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+/** ACTIVE: can use the app. PENDING: restaurant owner waiting for admin approval. REJECTED: not approved. BLOCKED: locked out. */
+export const USER_STATUSES = ['ACTIVE', 'PENDING', 'REJECTED', 'BLOCKED'] as const;
+export type UserStatus = (typeof USER_STATUSES)[number];
 
 export interface User {
   id: string;
@@ -10,11 +19,12 @@ export interface User {
   email: string;
   passwordHash: string;
   role: Role;
+  status: UserStatus;
   createdAt: string;
 }
 
 /** What we send to the browser: never the password hash. */
-export type PublicUser = Omit<User, 'passwordHash' | 'createdAt'>;
+export type PublicUser = Omit<User, 'passwordHash' | 'createdAt' | 'status'>;
 
 export interface LatLng {
   lat: number;
@@ -39,6 +49,8 @@ export interface Order {
   restaurantName: string | null;
   subtotal: number | null;
   deliveryFee: number | null;
+  /** Why the restaurant rejected the order (CANCELLED only). */
+  cancelReason: string | null;
 }
 
 /** A dish line on an order, copied from the menu at checkout. */

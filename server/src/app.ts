@@ -19,6 +19,9 @@ import { CartService } from './cart/cartService.js';
 import { systemClock, type Clock } from './clock.js';
 import { CheckoutService } from './orders/checkoutService.js';
 import { cartRoutes } from './routes/cartRoutes.js';
+import { refundOrder } from './payments/refund.js';
+import { vendorRoutes } from './routes/vendorRoutes.js';
+import { VendorService } from './vendor/vendorService.js';
 
 export interface AppDeps {
   db: Database;
@@ -58,10 +61,12 @@ export function createApp({ db, orders, payments, staticDir = config.staticDir, 
     res.json({ ok: true });
   });
   app.use('/api/auth', authRoutes(db));
-  app.use('/api/orders', orderRoutes(orders, checkout));
+  app.use('/api/orders', orderRoutes(orders, checkout, (orderId) => refundOrder(db, payments, orderId)));
   app.use('/api/users', userRoutes(db));
   app.use('/api/payments', paymentRoutes(db, orders, payments));
-  app.use('/api/catalog', catalogRoutes(new CatalogRepository(db), clock));
+  const catalog = new CatalogRepository(db);
+  app.use('/api/catalog', catalogRoutes(catalog, clock));
+  app.use('/api/vendor', vendorRoutes(new VendorService(db, catalog, clock)));
   app.use('/api', cartRoutes(cart, checkout, addresses));
 
   app.use('/api', notFoundHandler);

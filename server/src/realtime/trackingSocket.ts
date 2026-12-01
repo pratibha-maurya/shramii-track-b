@@ -3,13 +3,15 @@ import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import { AUTH_COOKIE, config } from '../config.js';
 import { verifyToken } from '../auth/jwt.js';
-import { canView, type OrderService } from '../orders/orderService.js';
+import type { OrderService } from '../orders/orderService.js';
 import type { Order, PublicUser } from '../types.js';
 import { RouteSimulator } from './routeSimulator.js';
 
 type Ack = (result: { ok: boolean; message?: string }) => void;
 
 const room = (orderId: string) => `order:${orderId}`;
+/** All of one restaurant's order updates, for its owner's dashboard. */
+const restaurantRoom = (restaurantId: string) => `restaurant:${restaurantId}`;
 
 /**
  * Socket.IO server for live tracking.
@@ -44,7 +46,7 @@ export function attachTracking(httpServer: HttpServer, orders: OrderService): { 
 
     socket.on('order:subscribe', (orderId: unknown, ack?: Ack) => {
       const order = typeof orderId === 'string' ? orders.findById(orderId) : undefined;
-      if (!order || !canView(user, order)) {
+      if (!order || !orders.canView(user, order)) {
         ack?.({ ok: false, message: 'Order not found' });
         return;
       }
@@ -58,13 +60,27 @@ export function attachTracking(httpServer: HttpServer, orders: OrderService): { 
     socket.on('order:unsubscribe', (orderId: unknown) => {
       if (typeof orderId === 'string') void socket.leave(room(orderId));
     });
+
+    // A restaurant owner's dashboard: the server decides which restaurant (the one they own), never the browser.
+    socket.on('restaurant:subscribe', (ack?: Ack) => {
+      const restaurantId = user.role === 'VENDOR' ? orders.ownedRestaurantId(user) : undefined;
+      if (!restaurantId) {
+        ack?.({ ok: false, message: 'No restaurant to follow' });
+        return;
+      }
+      void socket.join(restaurantRoom(restaurantId));
+      ack?.({ ok: true });
+    });
   });
 
-  // Start/stop the fake agent when an order's status changes, and tell watchers.
+  // Start/stop the fake agent when an order's status changes, and tell everyone watching:
+  // people on that order's page, and the restaurant's owner (e.g. "a new paid order has arrived").
   orders.events.on('status', (order: Order) => {
     if (order.status === 'ASSIGNED') simulator.start(order);
-    if (order.status === 'DELIVERED') simulator.stop(order.id);
-    io.to(room(order.id)).emit('order:status', { orderId: order.id, status: order.status });
+    if (order.status === 'DELIVERED' || order.status === 'CANCELLED') simulator.stop(order.id);
+    const event = { orderId: order.id, status: order.status };
+    io.to(room(order.id)).emit('order:status', event);
+    if (order.restaurantId) io.to(restaurantRoom(order.restaurantId)).emit('order:status', event);
   });
 
   return { io, simulator };

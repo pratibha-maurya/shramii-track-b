@@ -41,6 +41,7 @@ export function authRoutes(db: Database): Router {
       name: input.name,
       email: input.email,
       role: input.role,
+      status: input.role === 'VENDOR' ? 'PENDING' : 'ACTIVE',
       passwordHash: await bcrypt.hash(input.password, 10),
       createdAt: new Date().toISOString(),
     });
@@ -55,6 +56,7 @@ export function authRoutes(db: Database): Router {
     if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
       throw new HttpError(401, 'Invalid email or password');
     }
+    if (user.status === 'BLOCKED') throw new HttpError(403, 'This account has been blocked. Contact support.');
     setAuthCookie(res, toPublic(user));
     res.json({ user: toPublic(user) });
   });

@@ -101,10 +101,13 @@ describe('tracking socket', () => {
   const subscribe = (socket: Socket, orderId: string) =>
     new Promise<{ ok: boolean }>((resolve) => socket.emit('order:subscribe', orderId, resolve));
 
-  /** A paid order of the demo customer, ready to be assigned. */
-  function paidOrder(): Order {
+  /** An order of the demo customer whose food is READY, so it can be assigned. Set directly: the steps
+   *  before it are tested in api.test.ts, here we only test the live tracking that starts at ASSIGNED. */
+  function readyOrder(): Order {
     const order = insertOrder(db, user('customer@shramii.test').id);
-    return orders.markPaid(order.id);
+    const ready = db.updateOrder(order.id, { status: 'READY' });
+    if (!ready) throw new Error('order missing');
+    return ready;
   }
 
   it('refuses a socket with no login cookie', async () => {
@@ -124,8 +127,8 @@ describe('tracking socket', () => {
   });
 
   it("does not let a customer listen to another customer's order", async () => {
-    const order = paidOrder();
-    const stranger = db.insertUser({ id: 'stranger', name: 'Stranger', email: 's@x.com', role: 'CUSTOMER', passwordHash: 'x', createdAt: '' });
+    const order = readyOrder();
+    const stranger = db.insertUser({ id: 'stranger', name: 'Stranger', email: 's@x.com', role: 'CUSTOMER', status: 'ACTIVE', passwordHash: 'x', createdAt: '' });
     const socket = openSocket({ id: stranger.id, name: stranger.name, email: stranger.email, role: 'CUSTOMER' });
     await waitFor(socket, 'connect');
 
@@ -133,7 +136,7 @@ describe('tracking socket', () => {
   });
 
   it('sends the status change and live positions to the customer once the order is assigned', async () => {
-    const order = paidOrder();
+    const order = readyOrder();
     const socket = openSocket(user('customer@shramii.test'));
     await waitFor(socket, 'connect');
     expect(await subscribe(socket, order.id)).toEqual({ ok: true });
@@ -150,7 +153,7 @@ describe('tracking socket', () => {
   });
 
   it('tells watchers when the order is delivered', async () => {
-    const order = paidOrder();
+    const order = readyOrder();
     const agent = user('agent@shramii.test');
     orders.assign(order.id, agent.id);
     const socket = openSocket(user('customer@shramii.test'));

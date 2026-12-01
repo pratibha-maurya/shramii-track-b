@@ -5,7 +5,7 @@ import { seedCatalog } from '../src/catalog/seedCatalog.js';
 import { Database } from '../src/db.js';
 import { OrderService } from '../src/orders/orderService.js';
 import { MockPaymentProvider } from '../src/payments/paymentProvider.js';
-import { seedUsers } from '../src/seed.js';
+import { seedRestaurantOwner, seedUsers } from '../src/seed.js';
 import type { Order } from '../src/types.js';
 
 /** A logged-in supertest agent (keeps the auth cookie between requests, like a browser). */
@@ -19,6 +19,7 @@ export async function setupApp() {
   const db = new Database(':memory:');
   await seedUsers(db);
   seedCatalog(db);
+  seedRestaurantOwner(db);
   const orders = new OrderService(db);
   const app = createApp({ db, orders, payments: new MockPaymentProvider(), clock: LUNCHTIME });
   return { db, orders, app };
@@ -54,6 +55,6 @@ export function insertOrder(db: Database, customerId: string): Order {
   return db.insertOrder({
     id: randomUUID(), customerId, agentId: null, item: '1 × Test dish', address: 'Home: Patna', amount: 10000, status: 'CREATED',
     pickup: { lat: 25.61, lng: 85.14 }, dropoff: { lat: 25.6, lng: 85.13 }, createdAt: now, updatedAt: now,
-    restaurantId: null, restaurantName: null, subtotal: null, deliveryFee: null,
+    restaurantId: null, restaurantName: null, subtotal: null, deliveryFee: null, cancelReason: null,
   });
 }

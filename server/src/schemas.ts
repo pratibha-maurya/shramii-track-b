@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CATEGORY_SLUGS } from './catalog/categories.js';
 import { RESTAURANT_SORTS } from './catalog/catalogRepository.js';
 import { MAX_QUANTITY } from './cart/cartService.js';
+import { PHOTO_PATHS } from './catalog/photoLibrary.js';
 import { ORDER_STATUSES } from './types.js';
 
 const email = z.string().trim().toLowerCase().email('Enter a valid email');
@@ -20,11 +21,16 @@ export const signupSchema = z.object({
     .regex(/[A-Z]/, 'Add an uppercase letter')
     .regex(/[0-9]/, 'Add a number'),
   // ADMIN is deliberately not allowed here: admins are created by the system, not by signup.
-  role: z.enum(['CUSTOMER', 'AGENT']).default('CUSTOMER'),
+  // ADMIN is never allowed here. VENDOR (restaurant owner) accounts start as PENDING until an admin approves them.
+  role: z.enum(['CUSTOMER', 'AGENT', 'VENDOR']).default('CUSTOMER'),
 });
 
 export const placeOrderSchema = z.object({
   addressId: z.string().uuid('Choose a delivery address'),
+});
+
+export const rejectOrderSchema = z.object({
+  reason: z.string().trim().min(3, 'Tell the customer why, e.g. "Out of stock"').max(140),
 });
 
 export const cartItemSchema = z.object({
@@ -90,4 +96,52 @@ export const restaurantListQuery = z.object({
 
 export const dishSearchQuery = z.object({
   q: z.string().trim().min(2, 'Type at least 2 characters').max(50),
+});
+
+// ---- Restaurant owner: restaurant details and menu ------------------------
+
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24-hour time, e.g. 09:30');
+
+// Field rules shared by "create" and "edit". Defaults are added only on create: a partial edit
+// must never reset fields the owner didn't send (zod's .partial() would keep .default() values).
+const restaurantFields = {
+  name: z.string().trim().min(2).max(60),
+  description: z.string().trim().min(10, 'Describe the restaurant in a sentence').max(300),
+  cuisines: z.array(z.string().trim().min(2).max(30)).min(1, 'Add at least one cuisine').max(4),
+  image: z.enum(PHOTO_PATHS, 'Pick a photo from the library'),
+  area: z.string().trim().min(2).max(40),
+  address: z.string().trim().min(5).max(150),
+  location: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }),
+  costForTwoRupees: z.number().int().min(50).max(5000),
+  deliveryMinutes: z.number().int().min(10).max(90),
+  pureVeg: z.boolean(),
+  opensAt: clockTime,
+  closesAt: clockTime,
+  acceptingOrders: z.boolean(),
+};
+export const restaurantSchema = z.object({ ...restaurantFields, acceptingOrders: z.boolean().default(true) });
+export const restaurantUpdateSchema = z.object(restaurantFields).partial();
+
+const dishFields = {
+  name: z.string().trim().min(2).max(60),
+  description: z.string().trim().max(200),
+  section: z.string().trim().min(2, 'e.g. Starters').max(30),
+  category: z.enum(CATEGORY_SLUGS),
+  priceRupees: z.number().positive().max(5000).multipleOf(0.01, 'At most 2 decimal places'),
+  isVeg: z.boolean(),
+  isBestseller: z.boolean(),
+  isAvailable: z.boolean(),
+  image: z.enum(PHOTO_PATHS).nullable(),
+};
+export const dishSchema = z.object({
+  ...dishFields,
+  description: dishFields.description.default(''),
+  isBestseller: z.boolean().default(false),
+  isAvailable: z.boolean().default(true),
+  image: dishFields.image.default(null),
+});
+export const dishUpdateSchema = z.object(dishFields).partial();
+
+export const userStatusSchema = z.object({
+  status: z.enum(['ACTIVE', 'REJECTED', 'BLOCKED']),
 });

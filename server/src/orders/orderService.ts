@@ -3,23 +3,40 @@ import type { Database } from '../db.js';
 import { HttpError } from '../http/errors.js';
 import type { Order, OrderDetail, OrderStatus, PublicUser } from '../types.js';
 
-/** The only allowed status moves. Anything else is rejected. */
-const NEXT_STATUS: Record<OrderStatus, OrderStatus | null> = {
-  CREATED: 'PAID',
-  PAID: 'ASSIGNED',
-  ASSIGNED: 'DELIVERED',
-  DELIVERED: null,
+/**
+ * The only allowed status moves. Anything else is rejected with 409.
+ * One straight line, except that a restaurant may reject a paid order (PAID → CANCELLED).
+ */
+const NEXT_STATUS: Record<OrderStatus, readonly OrderStatus[]> = {
+  CREATED: ['PAID'],
+  PAID: ['ACCEPTED', 'CANCELLED'],
+  ACCEPTED: ['PREPARING'],
+  PREPARING: ['READY'],
+  READY: ['ASSIGNED'],
+  ASSIGNED: ['DELIVERED'],
+  DELIVERED: [],
+  CANCELLED: [],
 };
 
 export function canTransition(from: OrderStatus, to: OrderStatus): boolean {
-  return NEXT_STATUS[from] === to;
+  return NEXT_STATUS[from].includes(to);
 }
 
-/** Central rule for "who can see this order". Used by REST routes and by the WebSocket. */
-export function canView(user: PublicUser, order: Order): boolean {
-  if (user.role === 'ADMIN') return true;
-  if (user.role === 'AGENT') return order.agentId === user.id;
-  return order.customerId === user.id;
+/**
+ * Central rule for "who can see this order". Pure function: the caller passes the id of the
+ * restaurant the user owns (restaurant owners only), so this needs no database access.
+ */
+export function canView(user: PublicUser, order: Order, ownedRestaurantId?: string): boolean {
+  switch (user.role) {
+    case 'ADMIN':
+      return true;
+    case 'AGENT':
+      return order.agentId === user.id;
+    case 'VENDOR':
+      return ownedRestaurantId !== undefined && order.restaurantId === ownedRestaurantId;
+    default:
+      return order.customerId === user.id;
+  }
 }
 
 export interface ListParams {
@@ -42,11 +59,27 @@ export class OrderService {
 
   constructor(private readonly db: Database) {}
 
+  /** The restaurant a restaurant owner owns (undefined for everyone else, or before they set one up). */
+  ownedRestaurantId(user: PublicUser): string | undefined {
+    return user.role === 'VENDOR' ? this.db.restaurantIdOwnedBy(user.id) : undefined;
+  }
+
+  /** Visibility check that looks up which restaurant a restaurant owner owns. Used by the REST routes and the WebSocket. */
+  canView(user: PublicUser, order: Order): boolean {
+    return canView(user, order, this.ownedRestaurantId(user));
+  }
+
   list(user: PublicUser, params: ListParams): OrderPage {
-    // Scope by role in SQL: admins see everything, agents their assigned orders, customers their own.
+    // Scope by role in SQL: admins see everything, agents their assigned orders,
+    // restaurant owners their restaurant's orders, customers their own.
+    const ownedRestaurantId = this.ownedRestaurantId(user);
+    if (user.role === 'VENDOR' && !ownedRestaurantId) {
+      return { items: [], page: params.page, limit: params.limit, total: 0 }; // owner hasn't set up a restaurant yet
+    }
     const { items, total } = this.db.listOrders({
       customerId: user.role === 'CUSTOMER' ? user.id : undefined,
       agentId: user.role === 'AGENT' ? user.id : undefined,
+      restaurantId: ownedRestaurantId,
       status: params.status,
       q: params.q,
       limit: params.limit,
@@ -58,7 +91,7 @@ export class OrderService {
   /** 404 (not 403) when the user can't see it, so we don't reveal that the order exists. */
   getVisible(user: PublicUser, id: string): Order {
     const order = this.db.findOrder(id);
-    if (!order || !canView(user, order)) throw new HttpError(404, 'Order not found');
+    if (!order || !this.canView(user, order)) throw new HttpError(404, 'Order not found');
     return order;
   }
 
@@ -80,6 +113,25 @@ export class OrderService {
     return this.moveTo(order, 'ASSIGNED', { agentId });
   }
 
+  // ---- restaurant owner's steps (each checks that the order belongs to their restaurant) ----
+
+  accept(vendor: PublicUser, orderId: string): Order {
+    return this.moveTo(this.getVisible(vendor, orderId), 'ACCEPTED');
+  }
+
+  startPreparing(vendor: PublicUser, orderId: string): Order {
+    return this.moveTo(this.getVisible(vendor, orderId), 'PREPARING');
+  }
+
+  markReady(vendor: PublicUser, orderId: string): Order {
+    return this.moveTo(this.getVisible(vendor, orderId), 'READY');
+  }
+
+  /** The restaurant can't take a paid order. The caller then refunds the payment. */
+  reject(vendor: PublicUser, orderId: string, reason: string): Order {
+    return this.moveTo(this.getVisible(vendor, orderId), 'CANCELLED', { cancelReason: reason });
+  }
+
   markDelivered(agent: PublicUser, orderId: string): Order {
     const order = this.getVisible(agent, orderId);
     return this.moveTo(order, 'DELIVERED');
@@ -92,7 +144,7 @@ export class OrderService {
     return this.moveTo(order, 'PAID');
   }
 
-  private moveTo(order: Order, next: OrderStatus, extra: { agentId?: string } = {}): Order {
+  private moveTo(order: Order, next: OrderStatus, extra: { agentId?: string; cancelReason?: string } = {}): Order {
     if (!canTransition(order.status, next)) {
       throw new HttpError(409, `Cannot move an order from ${order.status} to ${next}`);
     }

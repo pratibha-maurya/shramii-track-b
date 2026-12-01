@@ -2,9 +2,10 @@ import { Router } from 'express';
 import { currentUser, requireAuth, requireRole } from '../auth/middleware.js';
 import type { CheckoutService } from '../orders/checkoutService.js';
 import type { OrderService } from '../orders/orderService.js';
-import { assignSchema, listOrdersQuery, placeOrderSchema } from '../schemas.js';
+import { assignSchema, listOrdersQuery, placeOrderSchema, rejectOrderSchema } from '../schemas.js';
 
-export function orderRoutes(orders: OrderService, checkout: CheckoutService): Router {
+/** refund: gives the money back for an order (see payments/refund.ts); passed in so tests can swap it. */
+export function orderRoutes(orders: OrderService, checkout: CheckoutService, refund: (orderId: string) => Promise<boolean>): Router {
   const router = Router();
   router.use(requireAuth);
 
@@ -26,6 +27,26 @@ export function orderRoutes(orders: OrderService, checkout: CheckoutService): Ro
   router.patch('/:id/assign', requireRole('ADMIN'), (req, res) => {
     const { agentId } = assignSchema.parse(req.body);
     res.json(orders.assign(req.params.id as string, agentId));
+  });
+
+  // Restaurant owner's steps. The service checks the order belongs to their restaurant (404 otherwise).
+  router.patch('/:id/accept', requireRole('VENDOR'), (req, res) => {
+    res.json(orders.accept(currentUser(req), req.params.id as string));
+  });
+
+  router.patch('/:id/preparing', requireRole('VENDOR'), (req, res) => {
+    res.json(orders.startPreparing(currentUser(req), req.params.id as string));
+  });
+
+  router.patch('/:id/ready', requireRole('VENDOR'), (req, res) => {
+    res.json(orders.markReady(currentUser(req), req.params.id as string));
+  });
+
+  router.patch('/:id/reject', requireRole('VENDOR'), async (req, res) => {
+    const { reason } = rejectOrderSchema.parse(req.body);
+    const order = orders.reject(currentUser(req), req.params.id as string, reason);
+    const refunded = await refund(order.id);
+    res.json({ ...order, refunded });
   });
 
   router.patch('/:id/deliver', requireRole('AGENT'), (req, res) => {

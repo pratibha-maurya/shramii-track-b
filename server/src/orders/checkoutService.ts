@@ -55,6 +55,7 @@ export class CheckoutService {
       restaurantName: restaurant.name,
       subtotal: bill.subtotal,
       deliveryFee: bill.deliveryFee,
+      cancelReason: null,
     };
 
     // Order, its dishes, and emptying the cart happen together or not at all.

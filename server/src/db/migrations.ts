@@ -137,4 +137,30 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX idx_order_items_order ON order_items (order_id);
   `,
+
+  // 4: restaurant owners (VENDOR role), account status for approval/blocking, restaurant ownership,
+  //    and what the kitchen flow needs (why an order was cancelled, when a payment was refunded).
+  //    SQLite can't change a CHECK rule in place, so users is rebuilt: new table, copy, drop, rename.
+  `
+  CREATE TABLE users_new (
+    id            TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    email         TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    role          TEXT NOT NULL CHECK (role IN ('ADMIN', 'AGENT', 'CUSTOMER', 'VENDOR')),
+    status        TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'PENDING', 'REJECTED', 'BLOCKED')),
+    created_at    TEXT NOT NULL
+  );
+  INSERT INTO users_new (id, name, email, password_hash, role, created_at)
+    SELECT id, name, email, password_hash, role, created_at FROM users;
+  DROP TABLE users;
+  ALTER TABLE users_new RENAME TO users;
+  CREATE INDEX idx_users_role ON users (role, status);
+
+  ALTER TABLE restaurants ADD COLUMN owner_id TEXT REFERENCES users (id);
+  CREATE UNIQUE INDEX idx_restaurants_owner ON restaurants (owner_id) WHERE owner_id IS NOT NULL; -- one restaurant per owner
+
+  ALTER TABLE orders ADD COLUMN cancel_reason TEXT;
+  ALTER TABLE payments ADD COLUMN refunded_at TEXT;
+  `,
 ];

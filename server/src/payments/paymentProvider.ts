@@ -19,6 +19,8 @@ export interface PaymentProvider {
   startCheckout(order: Order): Promise<CheckoutStart>;
   /** Asks the provider (never the browser) whether this session really paid for this order. */
   verify(order: Order, sessionId: string, testCard?: string): Promise<VerifyResult>;
+  /** Gives the money back for a paid session (restaurant rejected the order). */
+  refund(sessionId: string): Promise<void>;
 }
 
 /** Stripe test card numbers, reused so the mock behaves like Stripe test mode. */
@@ -44,6 +46,9 @@ export class MockPaymentProvider implements PaymentProvider {
     this.sessions.delete(sessionId);
     return { paid: true };
   }
+
+  /** Nothing to call: no money moved. The refund is still recorded in the payments table by the caller. */
+  async refund(): Promise<void> {}
 }
 
 /** Real Stripe Checkout in TEST mode (sk_test_... key from .env). */
@@ -81,6 +86,13 @@ export class StripePaymentProvider implements PaymentProvider {
     if (session.amount_total !== order.amount) return { paid: false, reason: 'Amount mismatch' };
     if (session.payment_status !== 'paid') return { paid: false, reason: 'Payment not completed' };
     return { paid: true };
+  }
+
+  /** Test-mode refund of the Checkout Session's payment. */
+  async refund(sessionId: string): Promise<void> {
+    const session = await this.stripe.checkout.sessions.retrieve(sessionId);
+    const paymentIntent = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id;
+    if (paymentIntent) await this.stripe.refunds.create({ payment_intent: paymentIntent });
   }
 }
 
