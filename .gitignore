@@ -6,3 +6,4 @@ server/data/
 coverage/
 playwright-report/
 test-results/
+*.tsbuildinfo
