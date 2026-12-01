@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 export const createOrderSchema = z.object({
-  item: z.string().trim().min(2, 'Describe the item'),
-  address: z.string().trim().min(5, 'Enter the full address'),
+  item: z.string().trim().min(2, 'Describe the item').max(100, 'Use 100 characters or fewer'),
+  address: z.string().trim().min(5, 'Enter the full address').max(200, 'Use 200 characters or fewer'),
   amountRupees: z
     .number({ error: 'Enter an amount' })
     .positive('Amount must be more than 0')
