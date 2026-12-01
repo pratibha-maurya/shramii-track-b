@@ -10,11 +10,8 @@ async function logInAsCustomer(page: Page) {
 
 test('customer logs in, orders from a restaurant and pays in test mode', async ({ page }) => {
   await logInAsCustomer(page);
-  // The dev server's database is reused between runs: start from an empty cart so "Add" never meets
-  // the "start a new cart?" question left over from an earlier run.
-  await page.request.delete('/api/cart');
 
-  // Open restaurants are listed first; the demo data has one open at every hour except 3–7 am IST.
+  // Open restaurants are listed first (the test server runs at lunchtime, see playwright.config.ts).
   const openRestaurant = page.locator('a[href^="/restaurants/"]').filter({ hasNotText: 'Closed now' }).first();
   await openRestaurant.click();
   await page.getByRole('button', { name: /^Add / }).first().click();
@@ -27,7 +24,7 @@ test('customer logs in, orders from a restaurant and pays in test mode', async (
   await expect(page).toHaveURL(/\/customer\/orders\//);
   await page.getByRole('button', { name: /^Pay / }).click();
   await page.getByRole('button', { name: 'Pay now' }).click();
-  await expect(page.getByText('Paid. Live tracking starts once a delivery agent is assigned.')).toBeVisible();
+  await expect(page.getByText('Paid. Waiting for the restaurant to accept your order.')).toBeVisible();
 });
 
 test('a customer who opens the admin URL is sent back to the restaurant list', async ({ page }) => {
