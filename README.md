@@ -183,7 +183,7 @@ AI (Claude) was used to:
 - **Photos:** it found free-licence (Unsplash) food photos, resized them, and removed two that showed other businesses' branding.
 - **Run the app, browser checks and git commands** (installing packages, tests, commits, pushes).
 
-<!-- TODO before submitting: after you rewrite CONCEPTS.md yourself, update the line above to say so (only once it is true). -->
+- **CONCEPTS.md:** the AI drafted simple answers; I read, understood and edited them.
 
 <!-- TODO before submitting: once you have studied every file and can explain it, you may add a sentence here saying so (only once it is true). -->
 
