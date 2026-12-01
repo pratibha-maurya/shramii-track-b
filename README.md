@@ -1,0 +1,121 @@
+# Shramii: Track B (Frontend)
+
+A small part of Shramii, a delivery app. Customers place and pay for orders, an admin assigns them to delivery agents, and the customer watches the agent move on a map in real time.
+
+**Stack:** React 19 + TypeScript + Vite, React Router, React Query, React Hook Form + Zod, Tailwind CSS, Socket.IO, Leaflet.
+**Mock backend (written for this assignment):** Express + TypeScript, JSON-file storage, bcrypt + JWT, Socket.IO, Stripe test mode (optional).
+
+```
+shramii/
+├── client/   React app (the Track B deliverable)
+├── server/   Mock API + WebSocket server the UI talks to
+├── CONCEPTS.md
+└── OPTIMIZATION.md
+```
+
+## Setup
+
+Requirements: Node.js 20 or newer.
+
+```bash
+npm run setup                          # installs root, server and client packages
+cp server/.env.example server/.env     # then set JWT_SECRET to a long random string
+npm run dev                            # API on :4000, UI on http://localhost:5173
+```
+
+To generate a JWT secret: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
+
+Vite proxies `/api` and `/socket.io` to the server, so the browser only talks to one origin and the httpOnly auth cookie works without extra CORS setup.
+
+### Payments
+
+By default `PAYMENT_MODE=mock`. This needs no keys and no internet: clicking **Pay** opens a test-card dialog that uses Stripe's own test card numbers (`4242…` succeeds, `4000 0000 0000 0002` is declined).
+
+To use the real Stripe Checkout page in test mode, set in `server/.env`:
+
+```
+PAYMENT_MODE=stripe
+STRIPE_SECRET_KEY=sk_test_...     # test key from the Stripe dashboard; the server rejects live keys
+```
+
+Pay with card `4242 4242 4242 4242`, any future expiry date and any CVC. In both modes the **server** confirms the payment before it marks the order PAID.
+
+## Test logins
+
+| Role     | Email                  | Password       |
+|----------|------------------------|----------------|
+| Admin    | admin@shramii.test     | Admin@123      |
+| Agent    | agent@shramii.test     | Agent@123      |
+| Agent 2  | agent2@shramii.test    | Agent@123      |
+| Customer | customer@shramii.test  | Customer@123   |
+
+These accounts are created when the server starts. Anyone can sign up as a Customer or Agent; Admin accounts cannot be created through signup.
+
+## Demo flow
+
+1. Log in as **customer**. Place an order. Click **Pay**, then **Pay now**. The order becomes PAID.
+2. In another browser or a private window, log in as **admin**. Choose an agent for the PAID order and click **Assign**.
+3. Back in the customer window, click **Track live**. The agent marker moves every 3 seconds.
+4. Stop the server (Ctrl+C) and the status changes to "Connection lost, reconnecting…". Start it again and the map goes back to Live.
+5. Log in as **agent** and click **Mark delivered**. The customer's page changes to DELIVERED.
+6. While logged in as the customer, open `/admin`. You are sent back to `/customer`.
+
+## Tests
+
+```bash
+npm test                         # server (Vitest + Supertest) and client (Vitest + React Testing Library)
+npm run lint                     # ESLint (no-explicit-any is an error) + TypeScript in both projects
+cd client && npx playwright install chromium && npm run test:e2e    # bonus end-to-end test
+```
+
+| Required test | File |
+|---|---|
+| Form validation | `client/src/__tests__/LoginPage.test.tsx` (login + signup) |
+| Protected route | `client/src/__tests__/ProtectedRoute.test.tsx` |
+| Order list rendering | `client/src/__tests__/OrderList.test.tsx` |
+| Extra: logout on 401 | `client/src/__tests__/http.test.ts` |
+| Extra: optimization guards | `client/src/__tests__/renderCounts.test.tsx` |
+| Extra: backend (403 on wrong role, status flow, fake payment, data isolation) | `server/tests/api.test.ts` |
+| Bonus: Playwright login → create order → pay | `client/e2e/order-flow.spec.ts` |
+
+## What is done
+
+**All Track B must-haves:**
+
+- [x] **Auth screens:** login and signup with React Hook Form + Zod. The token is kept in an **httpOnly cookie** (JavaScript can't read it). Any 401 logs the user out and returns them to the login page.
+- [x] **Role-based UI:** Admin, Agent and Customer dashboards. Opening another role's URL sends you back to your own dashboard. The server checks roles on every request too.
+- [x] **Orders:** the customer creates orders and sees a paginated list with their status. The admin searches and filters all orders and assigns PAID orders to an agent. The agent marks orders delivered. The status order CREATED → PAID → ASSIGNED → DELIVERED is enforced on the server.
+- [x] **Live tracking:** the server sends a moving location every 3 s over Socket.IO, and the Leaflet map shows it. The client reconnects on its own and joins the order's room again. The connection status is shown on screen.
+- [x] **Payment UI:** a Stripe test-mode checkout (or the offline mock) with loading, success and failure states and a retry button.
+- [x] **Quality:** the layout works on mobile and desktop. Every API call has a loading state and an error state. There are no `any` types (ESLint treats `any` as an error).
+- [x] **Tests:** the 3 required tests, plus the extra tests listed above.
+
+**Bonus:**
+
+- [x] State management with React Query (caching, refetch after changes)
+- [x] Playwright end-to-end test
+- [x] Backend tests and a backend that checks access by role
+
+## What is not done, and why
+
+- **Real Stripe mode was not run end-to-end.** The build environment had no internet, so only mock mode was tested. Stripe mode is written against the documented Checkout Session API and needs a `sk_test_` key to try.
+- **No Stripe webhook.** The payment is confirmed when Stripe redirects the customer back to the app. In production a `checkout.session.completed` webhook should also be used, because a customer can close the tab before the redirect.
+- **The agent's real GPS is not used.** Track B says the mock server should push the location, so the server simulates the agent driving in a straight line from pickup to drop-off.
+- **The data is stored in a JSON file, not a database.** The assignment allows this for the mock backend. A restart restarts the simulated route from the pickup point.
+- **No refresh token.** The session lasts 2 hours, and after that the user logs in again.
+
+## AI usage
+
+AI (Claude) was used to:
+
+- **Scaffold the project and write the first version of most files** (server routes, React components, tests).
+- **Draft the documentation** (README, CONCEPTS.md, OPTIMIZATION.md). I rewrote the concept answers in my own words.
+
+I reviewed every file and can explain every line. Things I changed or fixed after review:
+
+1. **Shutdown bug:** after the server was stopped, the map still said "Live". `httpServer.close()` waits for open WebSockets to close, so the sockets stayed open and nothing was sent on them. I changed it to `io.close()`, which closes the sockets. The client then shows "reconnecting" and recovers.
+2. **Memo that did nothing:** the first `OrderRow` was wrapped in `React.memo` but received new JSX as a prop on every render, so it re-rendered anyway. I changed it to take a stable `renderActions` function.
+3. **Bundle size:** socket.io-client was in the login page bundle only because the logout code imported it. I changed that to a dynamic import.
+4. **Map view:** the drop-off point was outside the map on small screens, so I made the map fit both points.
+
+Details and measurements are in [OPTIMIZATION.md](OPTIMIZATION.md).
