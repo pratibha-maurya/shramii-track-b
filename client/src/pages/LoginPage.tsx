@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { homePath } from '../auth/roles';
 import { AuthLayout } from '../components/AuthLayout';
@@ -16,7 +16,6 @@ interface LocationState {
 
 export function LoginPage() {
   const { user, login } = useAuth();
-  const navigate = useNavigate();
   const state = (useLocation().state ?? {}) as LocationState;
   const [serverError, setServerError] = useState<unknown>(null);
   const {
@@ -25,13 +24,14 @@ export function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<LoginInput>({ resolver: zodResolver(loginSchema) });
 
-  if (user) return <Navigate to={homePath(user.role)} replace />;
+  // The only redirect: once logged in (just now, or already), go back to where the user came from,
+  // e.g. the restaurant where they pressed "Add", or else to their home page.
+  if (user) return <Navigate to={state.from ?? homePath(user.role)} replace />;
 
   const onSubmit = async (values: LoginInput) => {
     setServerError(null);
     try {
-      const loggedIn = await login(values);
-      navigate(state.from ?? homePath(loggedIn.role), { replace: true });
+      await login(values); // sets the user, which re-renders this page into the <Navigate> above
     } catch (err) {
       setServerError(err);
     }
