@@ -49,7 +49,11 @@ function AgentMarker({ start, ref }: { start: LatLng; ref?: Ref<TrackingMapHandl
 function TrackingMapInner({ pickup, dropoff, ref, onRender }: Props) {
   onRender?.();
   return (
-    <MapContainer center={[pickup.lat, pickup.lng]} zoom={13} scrollWheelZoom={false} className="h-72 w-full rounded-lg sm:h-96">
+    <MapContainer
+      bounds={L.latLngBounds([pickup.lat, pickup.lng], [dropoff.lat, dropoff.lng])}
+      boundsOptions={{ padding: [40, 40] }}
+      scrollWheelZoom={false}
+      className="h-72 w-full rounded-lg sm:h-96">
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
