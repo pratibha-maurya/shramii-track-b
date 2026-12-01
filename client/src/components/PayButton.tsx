@@ -48,12 +48,12 @@ export function PayButton({ order }: { order: Order }) {
 
   switch (state.kind) {
     case 'success':
-      return <span className="text-sm font-medium text-green-700">Payment successful</span>;
+      return <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-sm font-semibold text-brand-800"><span aria-hidden="true">✓</span><span>Payment successful</span></span>;
     case 'card':
       return <MockCardDialog amount={order.amount} onPay={(card) => void confirm(state.sessionId, card)} onCancel={() => setState({ kind: 'idle' })} />;
     case 'failed':
       return (
-        <span role="alert" className="flex items-center gap-2 text-sm text-red-700">
+        <span role="alert" className="flex flex-wrap items-center gap-2 text-sm font-medium text-red-700">
           {state.message}
           <button type="button" className={secondaryButtonClass} onClick={() => void startCheckout()}>
             Retry
@@ -73,9 +73,9 @@ export function PayButton({ order }: { order: Order }) {
 function MockCardDialog({ amount, onPay, onCancel }: { amount: number; onPay: (card: string) => void; onCancel: () => void }) {
   const [card, setCard] = useState(SUCCESS_CARD);
   return (
-    <div role="dialog" aria-label="Test payment" className="flex flex-col gap-2 rounded-md border border-indigo-200 bg-indigo-50 p-3 text-sm">
-      <p className="font-medium">Test mode · {formatAmount(amount)}</p>
-      <select value={card} onChange={(e) => setCard(e.target.value)} className="rounded border border-slate-300 px-2 py-1" aria-label="Test card">
+    <div role="dialog" aria-label="Test payment" className="flex w-full flex-col gap-2.5 rounded-xl border border-brand-200 bg-brand-50 p-3.5 text-sm sm:w-72">
+      <p className="flex items-center justify-between font-semibold text-brand-900"><span>Test payment</span><span>{formatAmount(amount)}</span></p>
+      <select value={card} onChange={(e) => setCard(e.target.value)} className="rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-sm" aria-label="Test card">
         <option value={SUCCESS_CARD}>4242 4242 4242 4242 (succeeds)</option>
         <option value={DECLINE_CARD}>4000 0000 0000 0002 (declined)</option>
       </select>

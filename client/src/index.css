@@ -1,1 +1,37 @@
 @import "tailwindcss";
+
+/*
+ * Shramii design tokens. Tailwind v4 turns each --color-* / --font-* here into
+ * utilities (bg-brand-700, text-ink, font-display …), so colours live in one place.
+ */
+@theme {
+  --color-brand-50: #eef7f2;
+  --color-brand-100: #d6ede0;
+  --color-brand-200: #acd9c1;
+  --color-brand-500: #2f9a6b;
+  --color-brand-600: #17805a;
+  --color-brand-700: #0e6a48;
+  --color-brand-800: #0b553a;
+  --color-brand-900: #083f2b;
+
+  --color-cream: #f7f5ee;
+  --color-ink: #1b2420;
+
+  --font-sans: "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Bricolage Grotesque", "Figtree", ui-sans-serif, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-cream font-sans text-ink antialiased;
+  }
+  h1,
+  h2 {
+    @apply font-display tracking-tight;
+  }
+}
+
+/* Leaflet controls sit on top of our rounded map; keep them on-brand. */
+.leaflet-container {
+  font-family: var(--font-sans);
+}

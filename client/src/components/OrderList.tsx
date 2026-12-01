@@ -1,19 +1,33 @@
 import { memo, type ReactNode } from 'react';
 import type { Order, OrderStatus } from '../types';
 
-const STATUS_STYLE: Record<OrderStatus, string> = {
-  CREATED: 'bg-slate-100 text-slate-700',
-  PAID: 'bg-blue-100 text-blue-700',
-  ASSIGNED: 'bg-amber-100 text-amber-800',
-  DELIVERED: 'bg-green-100 text-green-700',
+const STATUS_STYLE: Record<OrderStatus, { badge: string; dot: string }> = {
+  CREATED: { badge: 'bg-stone-100 text-stone-700', dot: 'bg-stone-400' },
+  PAID: { badge: 'bg-sky-50 text-sky-800', dot: 'bg-sky-500' },
+  ASSIGNED: { badge: 'bg-amber-50 text-amber-800', dot: 'bg-amber-500' },
+  DELIVERED: { badge: 'bg-brand-50 text-brand-800', dot: 'bg-brand-600' },
 };
 
 export function StatusBadge({ status }: { status: OrderStatus }) {
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[status]}`}>{status}</span>;
+  const style = STATUS_STYLE[status];
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${style.badge}`}>
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
+      {status}
+    </span>
+  );
 }
 
 const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
 export const formatAmount = (paise: number) => rupees.format(paise / 100);
+
+const placedOn = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+/** "1 Dec, 8:30 pm", or null when the date is missing or invalid (the row still renders). */
+function formatPlacedAt(iso: string): string | null {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : placedOn.format(date);
+}
 
 interface RowProps {
   order: Order;
@@ -27,18 +41,28 @@ interface RowProps {
  */
 const OrderRow = memo(function OrderRow({ order, renderActions }: RowProps) {
   const actions = renderActions?.(order);
+  const placedAt = formatPlacedAt(order.createdAt);
   return (
-    <li className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="truncate font-medium text-slate-900">{order.item}</span>
-          <StatusBadge status={order.status} />
+    <li className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <div className="flex min-w-0 items-start gap-3">
+        <span aria-hidden="true" className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <path d="M21 8 12 3 3 8v8l9 5 9-5V8Z" strokeLinejoin="round" />
+            <path d="m3 8 9 5 9-5M12 13v8" strokeLinejoin="round" />
+          </svg>
+        </span>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="truncate font-semibold text-ink">{order.item}</span>
+            <StatusBadge status={order.status} />
+          </div>
+          <p className="truncate text-sm text-stone-600">
+            {order.address} · <span className="font-semibold text-ink">{formatAmount(order.amount)}</span>
+          </p>
+          {placedAt && <p className="text-xs text-stone-400">Placed {placedAt}</p>}
         </div>
-        <p className="truncate text-sm text-slate-500">
-          {order.address} · {formatAmount(order.amount)}
-        </p>
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">{actions}</div>}
     </li>
   );
 });
@@ -51,10 +75,10 @@ interface Props {
 
 export function OrderList({ orders, emptyText = 'No orders yet.', renderActions }: Props) {
   if (orders.length === 0) {
-    return <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">{emptyText}</p>;
+    return <p className="rounded-2xl border border-dashed border-stone-300 bg-white/60 p-8 text-center text-sm text-stone-500">{emptyText}</p>;
   }
   return (
-    <ul aria-label="Orders" className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+    <ul aria-label="Orders" className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
       {orders.map((order) => (
         <OrderRow key={order.id} order={order} renderActions={renderActions} />
       ))}

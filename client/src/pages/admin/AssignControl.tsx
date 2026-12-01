@@ -15,7 +15,7 @@ export function AssignControl({ orderId, agents }: { orderId: string; agents: Ag
         aria-label="Choose agent"
         value={agentId}
         onChange={(e) => setAgentId(e.target.value)}
-        className="rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+        className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-medium outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-100"
       >
         <option value="">Choose agent…</option>
         {agents.map((a) => (
@@ -28,7 +28,7 @@ export function AssignControl({ orderId, agents }: { orderId: string; agents: Ag
         {assign.isPending ? 'Assigning…' : 'Assign'}
       </button>
       {assign.isError && (
-        <span role="alert" className="text-xs text-red-700">
+        <span role="alert" className="text-xs font-medium text-red-700">
           {errorMessage(assign.error)}
         </span>
       )}

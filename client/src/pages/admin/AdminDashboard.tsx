@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ordersApi } from '../../api/endpoints';
+import { PageHeader } from '../../components/Brand';
 import { ErrorMessage, errorMessage } from '../../components/Feedback';
+import { inputClass, linkClass } from '../../components/FormField';
 import { OrderListSection } from '../../components/OrderListSection';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import type { Agent, Order, OrderStatus } from '../../types';
@@ -14,7 +16,7 @@ function AdminActions({ order, agents }: { order: Order; agents: Agent[] }) {
   if (order.status === 'PAID') return <AssignControl orderId={order.id} agents={agents} />;
   if (order.status === 'ASSIGNED') {
     return (
-      <Link to={`/admin/orders/${order.id}`} className="text-sm font-medium text-indigo-700">
+      <Link to={`/admin/orders/${order.id}`} className={linkClass}>
         Track live →
       </Link>
     );
@@ -35,8 +37,10 @@ export default function AdminDashboard() {
   const renderActions = useCallback((order: Order) => <AdminActions order={order} agents={agentList ?? []} />, [agentList]);
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">All orders</h1>
+    <div className="flex flex-col gap-6">
+      <PageHeader eyebrow="Admin" title="All orders">
+        Search and filter every order. Paid orders can be assigned to a delivery agent.
+      </PageHeader>
       {/* Without this the "Choose agent" dropdown would just be empty, with no explanation. */}
       {agents.isError && (
         <ErrorMessage
@@ -45,17 +49,23 @@ export default function AdminDashboard() {
         />
       )}
       <div className="flex flex-col gap-2 sm:flex-row">
-        <input
-          type="search"
-          aria-label="Search orders"
-          placeholder="Search item or address"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
-          className="flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm"
-        />
+        <div className="relative flex-1">
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+          </svg>
+          <input
+            type="search"
+            aria-label="Search orders"
+            placeholder="Search item or address"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            className={`${inputClass} pl-10`}
+          />
+        </div>
         <select
           aria-label="Filter by status"
           value={status}
@@ -63,7 +73,7 @@ export default function AdminDashboard() {
             setStatus(e.target.value as OrderStatus | '');
             setPage(1);
           }}
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm"
+          className={`${inputClass} sm:w-48`}
         >
           <option value="">All statuses</option>
           {STATUSES.map((s) => (

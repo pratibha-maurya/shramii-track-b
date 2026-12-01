@@ -11,7 +11,7 @@ export function DeliverButton({ orderId }: { orderId: string }) {
         {deliver.isPending ? 'Saving…' : 'Mark delivered'}
       </button>
       {deliver.isError && (
-        <span role="alert" className="text-xs text-red-700">
+        <span role="alert" className="text-xs font-medium text-red-700">
           {errorMessage(deliver.error)}
         </span>
       )}

@@ -4,10 +4,13 @@ import { useForm } from 'react-hook-form';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { homePath } from '../auth/roles';
+import { AuthLayout } from '../components/AuthLayout';
 import { ErrorMessage } from '../components/Feedback';
 import { buttonClass, FormField } from '../components/FormField';
 import { signupSchema, type SignupForm } from '../schemas/auth';
-import { AuthCard } from './LoginPage';
+
+const roleOptionClass =
+  'flex cursor-pointer items-center gap-2 rounded-xl border border-stone-300 px-3 py-2.5 font-medium transition has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50 has-[:checked]:text-brand-900';
 
 export function SignupPage() {
   const { user, signup } = useAuth();
@@ -33,7 +36,7 @@ export function SignupPage() {
   };
 
   return (
-    <AuthCard title="Create your account">
+    <AuthLayout title="Create your account" subtitle="Sign up as a customer to place orders, or as a delivery agent.">
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
         <FormField label="Full name" autoComplete="name" registration={register('name')} error={errors.name} />
         <FormField label="Email" type="email" autoComplete="email" registration={register('email')} error={errors.email} />
@@ -51,26 +54,28 @@ export function SignupPage() {
           registration={register('confirmPassword')}
           error={errors.confirmPassword}
         />
-        <fieldset className="flex gap-4 text-sm">
-          <legend className="mb-1 font-medium text-slate-700">I am a</legend>
-          <label className="flex items-center gap-1">
-            <input type="radio" value="CUSTOMER" {...register('role')} /> Customer
-          </label>
-          <label className="flex items-center gap-1">
-            <input type="radio" value="AGENT" {...register('role')} /> Delivery agent
-          </label>
+        <fieldset className="flex flex-col gap-2 text-sm">
+          <legend className="mb-1.5 font-semibold text-ink">I am a</legend>
+          <div className="grid grid-cols-2 gap-2">
+            <label className={roleOptionClass}>
+              <input type="radio" value="CUSTOMER" className="accent-brand-700" {...register('role')} /> Customer
+            </label>
+            <label className={roleOptionClass}>
+              <input type="radio" value="AGENT" className="accent-brand-700" {...register('role')} /> Delivery agent
+            </label>
+          </div>
         </fieldset>
         {serverError !== null && <ErrorMessage error={serverError} />}
         <button type="submit" className={buttonClass} disabled={isSubmitting}>
           {isSubmitting ? 'Creating account…' : 'Sign up'}
         </button>
       </form>
-      <p className="text-sm text-slate-600">
+      <p className="text-center text-sm text-stone-600">
         Already have an account?{' '}
-        <Link to="/login" className="font-medium text-indigo-700">
+        <Link to="/login" className="font-semibold text-brand-700 hover:underline">
           Log in
         </Link>
       </p>
-    </AuthCard>
+    </AuthLayout>
   );
 }

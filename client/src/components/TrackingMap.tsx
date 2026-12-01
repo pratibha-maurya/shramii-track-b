@@ -15,9 +15,13 @@ interface Props {
   onRender?: () => void; // only used by the render-count test
 }
 
+// Created once, not per render. Orange drop-off so it isn't confused with the red hospital icons on OSM tiles.
+const PICKUP_STYLE = { color: '#ffffff', weight: 3, fillColor: '#1b2420', fillOpacity: 1 };
+const DROPOFF_STYLE = { color: '#ffffff', weight: 3, fillColor: '#ea580c', fillOpacity: 1 };
+
 const agentIcon = L.divIcon({
   className: '',
-  html: '<div style="width:18px;height:18px;border-radius:50%;background:#4f46e5;border:3px solid white;box-shadow:0 0 0 2px #4f46e5"></div>',
+  html: '<div style="width:18px;height:18px;border-radius:50%;background:#0e6a48;border:3px solid white;box-shadow:0 0 0 2px #0e6a48,0 4px 10px rgba(0,0,0,.25)"></div>',
   iconSize: [18, 18],
   iconAnchor: [9, 9],
 });
@@ -53,15 +57,15 @@ function TrackingMapInner({ pickup, dropoff, ref, onRender }: Props) {
       bounds={L.latLngBounds([pickup.lat, pickup.lng], [dropoff.lat, dropoff.lng])}
       boundsOptions={{ padding: [40, 40] }}
       scrollWheelZoom={false}
-      className="h-72 w-full rounded-lg sm:h-96">
+      className="isolate h-72 w-full rounded-2xl sm:h-[26rem]">
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      <CircleMarker center={[pickup.lat, pickup.lng]} radius={7} pathOptions={{ color: '#0f766e' }}>
+      <CircleMarker center={[pickup.lat, pickup.lng]} radius={8} pathOptions={PICKUP_STYLE}>
         <Tooltip>Pickup</Tooltip>
       </CircleMarker>
-      <CircleMarker center={[dropoff.lat, dropoff.lng]} radius={7} pathOptions={{ color: '#dc2626' }}>
+      <CircleMarker center={[dropoff.lat, dropoff.lng]} radius={9} pathOptions={DROPOFF_STYLE}>
         <Tooltip>Drop-off</Tooltip>
       </CircleMarker>
       <AgentMarker start={pickup} ref={ref} />

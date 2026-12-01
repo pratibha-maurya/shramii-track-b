@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { homePath } from '../auth/roles';
+import { AuthLayout } from '../components/AuthLayout';
 import { ErrorMessage } from '../components/Feedback';
 import { buttonClass, FormField } from '../components/FormField';
 import { loginSchema, type LoginInput } from '../schemas/auth';
@@ -37,9 +38,9 @@ export function LoginPage() {
   };
 
   return (
-    <AuthCard title="Log in to Shramii">
+    <AuthLayout title="Log in to Shramii" subtitle="Welcome back. Log in to see your orders and deliveries.">
       {state.reason === 'expired' && (
-        <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">Your session ended. Please log in again.</p>
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Your session ended. Please log in again.</p>
       )}
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
         <FormField label="Email" type="email" autoComplete="email" registration={register('email')} error={errors.email} />
@@ -55,23 +56,12 @@ export function LoginPage() {
           {isSubmitting ? 'Logging in…' : 'Log in'}
         </button>
       </form>
-      <p className="text-sm text-slate-600">
+      <p className="text-center text-sm text-stone-600">
         New here?{' '}
-        <Link to="/signup" className="font-medium text-indigo-700">
+        <Link to="/signup" className="font-semibold text-brand-700 hover:underline">
           Create an account
         </Link>
       </p>
-    </AuthCard>
-  );
-}
-
-export function AuthCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="flex min-h-screen items-center justify-center px-4">
-      <div className="flex w-full max-w-sm flex-col gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h1 className="text-xl font-semibold text-slate-900">{title}</h1>
-        {children}
-      </div>
-    </div>
+    </AuthLayout>
   );
 }
