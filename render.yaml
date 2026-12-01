@@ -1,0 +1,27 @@
+# Render Blueprint: one web service runs the API, the live-tracking WebSocket
+# and serves the built React app, all on one origin.
+# Render dashboard → New → Blueprint → pick this GitHub repo.
+services:
+  - type: web
+    name: shramii-track
+    runtime: node
+    plan: free
+    # Installs server + client packages (dev ones too: the build needs Vite, the start needs tsx) and builds the client.
+    buildCommand: npm run deploy:build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: STATIC_DIR
+        value: ../client/dist
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 2h
+      - key: PAYMENT_MODE
+        value: mock
+      - key: TRACKING_INTERVAL_MS
+        value: "3000"

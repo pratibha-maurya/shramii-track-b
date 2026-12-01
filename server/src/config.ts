@@ -17,9 +17,12 @@ export const config = {
   isProduction: process.env.NODE_ENV === 'production',
   jwtSecret: required('JWT_SECRET'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '2h',
-  clientUrl: process.env.CLIENT_URL ?? 'http://localhost:5173',
+  // On Render the public URL is provided as RENDER_EXTERNAL_URL, so CLIENT_URL can stay unset there.
+  clientUrl: process.env.CLIENT_URL ?? process.env.RENDER_EXTERNAL_URL ?? 'http://localhost:5173',
   dataFile: process.env.DATA_FILE ?? 'data/db.json',
   trackingIntervalMs: Number(process.env.TRACKING_INTERVAL_MS ?? 3000),
+  /** Set in production to serve the built client from this server (e.g. ../client/dist). */
+  staticDir: process.env.STATIC_DIR ?? '',
   paymentMode,
   stripeSecretKey: paymentMode === 'stripe' ? required('STRIPE_SECRET_KEY') : '',
 } as const;

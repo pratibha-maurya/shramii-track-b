@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import { config } from './config.js';
 import type { Database } from './db.js';
 import { errorHandler, notFoundHandler } from './http/errors.js';
+import { serveClient } from './http/staticClient.js';
 import type { OrderService } from './orders/orderService.js';
 import type { PaymentProvider } from './payments/paymentProvider.js';
 import { authRoutes } from './routes/authRoutes.js';
@@ -16,12 +17,27 @@ export interface AppDeps {
   db: Database;
   orders: OrderService;
   payments: PaymentProvider;
+  /** Folder with the built React app. Empty in development, where Vite serves the page. */
+  staticDir?: string;
 }
 
 /** Builds the Express app without starting it, so tests can call it with supertest. */
-export function createApp({ db, orders, payments }: AppDeps): Express {
+export function createApp({ db, orders, payments, staticDir = config.staticDir }: AppDeps): Express {
   const app = express();
-  app.use(helmet());
+  // Render (and most hosts) put a proxy in front of the app; trust its X-Forwarded-* headers.
+  if (config.isProduction) app.set('trust proxy', 1);
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          // Map tiles and Google Fonts are the only outside resources the page loads.
+          imgSrc: ["'self'", 'data:', 'https://*.tile.openstreetmap.org'],
+          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+        },
+      },
+    }),
+  );
   app.use(cors({ origin: config.clientUrl, credentials: true }));
   app.use(express.json({ limit: '10kb' }));
   app.use(cookieParser());
@@ -35,6 +51,7 @@ export function createApp({ db, orders, payments }: AppDeps): Express {
   app.use('/api/payments', paymentRoutes(db, orders, payments));
 
   app.use('/api', notFoundHandler);
+  if (staticDir) serveClient(app, staticDir);
   app.use(errorHandler);
   return app;
 }
