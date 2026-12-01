@@ -68,6 +68,12 @@ npm run lint                     # ESLint (no-explicit-any is an error) + TypeSc
 cd client && npx playwright install chromium && npm run test:e2e    # bonus end-to-end test
 ```
 
+On Windows you can skip `playwright install` and use the Edge browser that is already installed (Git Bash):
+
+```bash
+cd client && PW_EXECUTABLE_PATH="C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" npm run test:e2e
+```
+
 | Required test | File |
 |---|---|
 | Form validation | `client/src/__tests__/LoginPage.test.tsx` (login + signup) |
@@ -75,14 +81,21 @@ cd client && npx playwright install chromium && npm run test:e2e    # bonus end-
 | Order list rendering | `client/src/__tests__/OrderList.test.tsx` |
 | Extra: logout on 401 | `client/src/__tests__/http.test.ts` |
 | Extra: optimization guards | `client/src/__tests__/renderCounts.test.tsx` |
+| Extra: payment button (success, declined card, loading) | `client/src/__tests__/PayButton.test.tsx` |
+| Extra: create-order form (validation, success, server error) | `client/src/__tests__/CreateOrderForm.test.tsx` |
+| Extra: admin assign control, and agent-list error | `client/src/__tests__/AssignControl.test.tsx`, `AdminAgentsError.test.tsx` |
+| Extra: live-tracking hook (locations, reconnect, logout on expired session, cleanup) | `client/src/__tests__/useOrderTracking.test.tsx` |
 | Extra: backend (403 on wrong role, status flow, fake payment, data isolation) | `server/tests/api.test.ts` |
+| Extra: backend live tracking (socket login check, room access, positions, simulator) | `server/tests/tracking.test.ts` |
+| Extra: route starts in the city of the address | `server/tests/cityLocator.test.ts` |
+| Extra: clear JSON errors (broken JSON 400, body too large 413, unknown path 404) | `server/tests/api.test.ts` |
 | Bonus: Playwright login → create order → pay | `client/e2e/order-flow.spec.ts` |
 
 ## What is done
 
 **All Track B must-haves:**
 
-- [x] **Auth screens:** login and signup with React Hook Form + Zod. The token is kept in an **httpOnly cookie** (JavaScript can't read it). Any 401 logs the user out and returns them to the login page.
+- [x] **Auth screens:** login and signup with React Hook Form + Zod. The token is kept in an **httpOnly cookie** (JavaScript can't read it). Any 401, including the live-tracking socket being refused because the session expired, logs the user out and returns them to the login page.
 - [x] **Role-based UI:** Admin, Agent and Customer dashboards. Opening another role's URL sends you back to your own dashboard. The server checks roles on every request too.
 - [x] **Orders:** the customer creates orders and sees a paginated list with their status. The admin searches and filters all orders and assigns PAID orders to an agent. The agent marks orders delivered. The status order CREATED → PAID → ASSIGNED → DELIVERED is enforced on the server.
 - [x] **Live tracking:** the server sends a moving location every 3 s over Socket.IO, and the Leaflet map shows it. The client reconnects on its own and joins the order's room again. The connection status is shown on screen.
@@ -98,9 +111,10 @@ cd client && npx playwright install chromium && npm run test:e2e    # bonus end-
 
 ## What is not done, and why
 
-- **Real Stripe mode was not run end-to-end.** The build environment had no internet, so only mock mode was tested. Stripe mode is written against the documented Checkout Session API and needs a `sk_test_` key to try.
+- **Real Stripe mode was not run end-to-end.** I had no Stripe test key, so only mock mode was tested. Stripe mode is written against the documented Checkout Session API and needs a `sk_test_` key to try.
 - **No Stripe webhook.** The payment is confirmed when Stripe redirects the customer back to the app. In production a `checkout.session.completed` webhook should also be used, because a customer can close the tab before the redirect.
 - **The agent's real GPS is not used.** Track B says the mock server should push the location, so the server simulates the agent driving in a straight line from pickup to drop-off.
+- **Addresses are not geocoded.** A real geocoding service would need internet and would send customer addresses to a third party. Instead the server looks for a known city name in the address (Patna, Delhi, Bengaluru… see `server/src/orders/cityLocator.ts`), starts the route at that city's centre and picks a drop-off point about 3 km away. If no known city is found, it uses Mumbai. So the map shows the right city, but not the exact street.
 - **The data is stored in a JSON file, not a database.** The assignment allows this for the mock backend. A restart restarts the simulated route from the pickup point.
 - **No refresh token.** The session lasts 2 hours, and after that the user logs in again.
 
@@ -109,9 +123,13 @@ cd client && npx playwright install chromium && npm run test:e2e    # bonus end-
 AI (Claude) was used to:
 
 - **Scaffold the project and write the first version of most files** (server routes, React components, tests).
-- **Draft the documentation** (README, CONCEPTS.md, OPTIMIZATION.md). I rewrote the concept answers in my own words.
+- **Draft the documentation** (README, CONCEPTS.md, OPTIMIZATION.md). The first draft of the CONCEPTS.md answers was written with AI help.
 
-I reviewed every file and can explain every line. Things I changed or fixed after review:
+<!-- TODO before submitting: after you rewrite CONCEPTS.md yourself, update the line above to say so (only once it is true). -->
+
+<!-- TODO before submitting: once you have studied every file and can explain it, you may add a sentence here saying so (only once it is true). -->
+
+Problems found and fixed during review and testing:
 
 1. **Shutdown bug:** after the server was stopped, the map still said "Live". `httpServer.close()` waits for open WebSockets to close, so the sockets stayed open and nothing was sent on them. I changed it to `io.close()`, which closes the sockets. The client then shows "reconnecting" and recovers.
 2. **Memo that did nothing:** the first `OrderRow` was wrapped in `React.memo` but received new JSX as a prop on every render, so it re-rendered anyway. I changed it to take a stable `renderActions` function.
