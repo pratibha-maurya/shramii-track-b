@@ -86,3 +86,19 @@ describe('orders', () => {
     expect(list.body.total).toBe(0);
   });
 });
+
+describe('error responses', () => {
+  it('answers broken JSON with 400, not 500', async () => {
+    const res = await request(app).post('/api/auth/login').set('Content-Type', 'application/json').send('{"email":').expect(400);
+    expect(res.body.message).toBe('Invalid JSON in request body');
+  });
+
+  it('answers a body over the 10 kB limit with 413', async () => {
+    await request(app).post('/api/auth/login').send({ email: 'a'.repeat(11_000), password: 'x' }).expect(413);
+  });
+
+  it('answers an unknown API path with JSON 404', async () => {
+    const res = await request(app).get('/api/does-not-exist').expect(404);
+    expect(res.body.message).toBe('Not found');
+  });
+});

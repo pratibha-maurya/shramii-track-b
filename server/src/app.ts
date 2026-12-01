@@ -4,7 +4,7 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { config } from './config.js';
 import type { Database } from './db.js';
-import { errorHandler } from './http/errors.js';
+import { errorHandler, notFoundHandler } from './http/errors.js';
 import type { OrderService } from './orders/orderService.js';
 import type { PaymentProvider } from './payments/paymentProvider.js';
 import { authRoutes } from './routes/authRoutes.js';
@@ -34,6 +34,7 @@ export function createApp({ db, orders, payments }: AppDeps): Express {
   app.use('/api/users', userRoutes(db));
   app.use('/api/payments', paymentRoutes(db, orders, payments));
 
+  app.use('/api', notFoundHandler);
   app.use(errorHandler);
   return app;
 }

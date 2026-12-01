@@ -1,4 +1,4 @@
-import type { ErrorRequestHandler } from 'express';
+import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
 
 /** Throw this from a route to send a clean JSON error with a status code. */
@@ -11,6 +11,16 @@ export class HttpError extends Error {
   }
 }
 
+function isBodyParserError(err: unknown): err is { status: 400 | 413 } {
+  if (typeof err !== 'object' || err === null || !('type' in err) || !('status' in err)) return false;
+  return (err.type === 'entity.parse.failed' || err.type === 'entity.too.large') && (err.status === 400 || err.status === 413);
+}
+
+/** Unknown /api/... paths get JSON like every other error, not Express's HTML page. */
+export const notFoundHandler: RequestHandler = (_req, res) => {
+  res.status(404).json({ message: 'Not found' });
+};
+
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof ZodError) {
     res.status(400).json({
@@ -21,6 +31,11 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   }
   if (err instanceof HttpError) {
     res.status(err.status).json({ message: err.message });
+    return;
+  }
+  // express.json() marks its own errors with a 4xx status: broken JSON (400) or a body over the limit (413).
+  if (isBodyParserError(err)) {
+    res.status(err.status).json({ message: err.status === 413 ? 'Request body is too large' : 'Invalid JSON in request body' });
     return;
   }
   console.error(err);
