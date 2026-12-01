@@ -119,6 +119,8 @@ export interface MenuItem {
 
 export interface RestaurantDetail extends RestaurantSummary {
   description: string;
+  /** false = hidden from the site by an admin. */
+  listed: boolean;
   address: string;
   location: LatLng;
   acceptingOrders: boolean;
@@ -187,9 +189,46 @@ export interface Photo {
   label: string;
 }
 
-export interface PendingVendor {
+// ---- Admin (mirrors server/src/admin/adminService.ts) --------------------------
+
+export interface AdminStats {
+  ordersLast24h: number;
+  revenueLast24h: number;
+  outForDelivery: number;
+  waitingForAgent: number;
+  pendingOwners: number;
+  customers: number;
+  restaurants: number;
+  hiddenRestaurants: number;
+}
+
+export type ManagedRole = 'CUSTOMER' | 'AGENT' | 'VENDOR';
+
+export interface AdminUserRow {
   id: string;
   name: string;
   email: string;
+  role: ManagedRole;
+  status: UserStatus;
   createdAt: string;
+  orders: number;
+}
+
+export interface AdminRestaurantRow {
+  id: string;
+  slug: string;
+  name: string;
+  area: string;
+  ownerName: string | null;
+  listed: boolean;
+  acceptingOrders: boolean;
+  dishes: number;
+  orders: number;
+}
+
+export interface Page<T> {
+  items: T[];
+  page: number;
+  limit: number;
+  total: number;
 }

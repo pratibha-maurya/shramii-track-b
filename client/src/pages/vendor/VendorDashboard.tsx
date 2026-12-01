@@ -3,6 +3,7 @@ import { RatingBadge } from '../../components/catalog/Badges';
 import { PageHeader } from '../../components/Brand';
 import { ErrorMessage, Spinner } from '../../components/Feedback';
 import { linkClass } from '../../components/FormField';
+import { OptimisticSwitch } from '../../components/OptimisticSwitch';
 import { useCreateRestaurant, useRestaurantLive, useUpdateRestaurant, useVendorProfile } from '../../hooks/useVendor';
 import type { RestaurantDetail } from '../../types';
 import { MenuManager } from './MenuManager';
@@ -76,24 +77,28 @@ function Dashboard({ restaurant }: { restaurant: RestaurantDetail }) {
         </div>
       </header>
 
+      {!restaurant.listed && (
+        <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
+          An admin has hidden your restaurant from the site, so customers can't see it or order. Contact support.
+        </p>
+      )}
       {/* The one switch owners use most: pause or resume orders (e.g. a busy evening, or a power cut). */}
-      <label className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
-        <span>
-          <span className="block font-semibold">{restaurant.acceptingOrders ? 'Taking orders' : 'Orders paused'}</span>
-          <span className="text-sm text-stone-500">
-            {restaurant.isOpen ? 'Customers can order now.' : restaurant.acceptingOrders ? 'Outside your opening hours right now.' : 'Customers can see your menu but cannot order.'}
+      <OptimisticSwitch
+        checked={restaurant.acceptingOrders}
+        label="Taking orders"
+        className="h-5 w-9"
+        labelClassName="flex flex-row-reverse flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm"
+        onToggle={(acceptingOrders, done) => update.mutate({ acceptingOrders }, { onSettled: done })}
+      >
+        {(taking) => (
+          <span>
+            <span className="block font-semibold">{taking ? 'Taking orders' : 'Orders paused'}</span>
+            <span className="text-sm text-stone-500">
+              {!taking ? 'Customers can see your menu but cannot order.' : restaurant.isOpen ? 'Customers can order now.' : 'Outside your opening hours right now.'}
+            </span>
           </span>
-        </span>
-        <input
-          type="checkbox"
-          role="switch"
-          aria-label="Taking orders"
-          className="h-5 w-9 accent-brand-700"
-          checked={restaurant.acceptingOrders}
-          disabled={update.isPending}
-          onChange={(e) => update.mutate({ acceptingOrders: e.target.checked })}
-        />
-      </label>
+        )}
+      </OptimisticSwitch>
 
       <nav aria-label="Restaurant sections" className="flex gap-1 overflow-x-auto border-b border-stone-200">
         {TABS.map((t) => (

@@ -15,7 +15,7 @@ export function homePath(role: Role): string {
 /** Each role's own order list, shown in the header next to "Restaurants". */
 const DASHBOARD: Record<Role, { to: string; label: string }> = {
   CUSTOMER: { to: '/customer', label: 'My orders' },
-  ADMIN: { to: '/admin', label: 'All orders' },
+  ADMIN: { to: '/admin', label: 'Dashboard' },
   AGENT: { to: '/agent', label: 'My deliveries' },
   VENDOR: { to: '/vendor', label: 'My restaurant' },
 };

@@ -4,6 +4,7 @@ import { VegMark } from '../../components/catalog/Badges';
 import { ErrorMessage, errorMessage } from '../../components/Feedback';
 import { buttonClass, dangerButtonClass, secondaryButtonClass } from '../../components/FormField';
 import { Modal } from '../../components/Modal';
+import { OptimisticSwitch } from '../../components/OptimisticSwitch';
 import { useAddDish, useDeleteDish, useUpdateDish } from '../../hooks/useVendor';
 import { formatPrice } from '../../lib/format';
 import type { MenuItem, RestaurantDetail } from '../../types';
@@ -115,31 +116,23 @@ export function MenuManager({ restaurant }: { restaurant: RestaurantDetail }) {
   );
 }
 
-/**
- * "Available / Hidden" switch for one dish. It flips at once (optimistic), then the server's answer
- * replaces it; if the server refuses, it flips back and shows why.
- */
+/** "Available / Hidden" switch for one dish; a refused change flips back and shows why. */
 function AvailabilitySwitch({ dish }: { dish: MenuItem }) {
   const update = useUpdateDish();
-  const [optimistic, setOptimistic] = useState<boolean>();
-  const shown = optimistic ?? dish.isAvailable;
-
   return (
-    <label className="flex items-center gap-2 text-sm font-semibold">
-      <input
-        type="checkbox"
-        role="switch"
-        className="h-4 w-4 accent-brand-700"
-        checked={shown}
-        disabled={update.isPending}
-        aria-label={`${dish.name} available`}
-        onChange={(e) => {
-          setOptimistic(e.target.checked);
-          update.mutate({ id: dish.id, changes: { isAvailable: e.target.checked } }, { onSettled: () => setOptimistic(undefined) });
-        }}
-      />
-      <span className={shown ? 'text-brand-700' : 'text-stone-400'}>{shown ? 'Available' : 'Hidden'}</span>
-      {update.isError && <span role="alert" className="text-xs text-red-700">{errorMessage(update.error)}</span>}
-    </label>
+    <span className="flex items-center gap-2">
+      <OptimisticSwitch
+        checked={dish.isAvailable}
+        label={`${dish.name} available`}
+        onToggle={(isAvailable, done) => update.mutate({ id: dish.id, changes: { isAvailable } }, { onSettled: done })}
+      >
+        {(shown) => <span className={shown ? 'text-brand-700' : 'text-stone-400'}>{shown ? 'Available' : 'Hidden'}</span>}
+      </OptimisticSwitch>
+      {update.isError && (
+        <span role="alert" className="text-xs text-red-700">
+          {errorMessage(update.error)}
+        </span>
+      )}
+    </span>
   );
 }

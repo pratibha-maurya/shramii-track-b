@@ -4,7 +4,7 @@ import AdminDashboard from '../pages/admin/AdminDashboard';
 import { mockFetch } from '../test/mockFetch';
 import { admin, renderWithProviders } from '../test/utils';
 
-// Checks Fix A: the admin page explains when the agent list fails to load.
+// The admin page explains when the agent list fails to load (otherwise the assign dropdown is just empty).
 describe('AdminDashboard when the agent list fails', () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -12,11 +12,10 @@ describe('AdminDashboard when the agent list fails', () => {
     let agentCalls = 0;
     mockFetch({
       'GET /api/orders': { body: { items: [], page: 1, limit: 10, total: 0 } },
-      'GET /api/users/vendors/pending': { body: [] },
       // First call fails, second call works.
       'GET /api/users/agents': () => (++agentCalls === 1 ? { status: 500, body: { message: 'Something went wrong' } } : { body: [] }),
     });
-    renderWithProviders(<AdminDashboard />, { user: admin, route: '/admin' });
+    renderWithProviders(<AdminDashboard />, { user: admin, route: '/admin?tab=orders' });
 
     const alert = await screen.findByText(/Could not load the list of delivery agents/);
     expect(alert).toHaveTextContent('Something went wrong');

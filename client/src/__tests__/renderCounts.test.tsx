@@ -43,7 +43,7 @@ describe('optimizations', () => {
     vi.stubGlobal('fetch', fetchMock);
     const orderRequests = () => fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/orders')).map(([url]) => url);
 
-    renderWithProviders(<AdminDashboard />, { user: admin, route: '/admin' });
+    renderWithProviders(<AdminDashboard />, { user: admin, route: '/admin?tab=orders' });
     await waitFor(() => expect(orderRequests()).toHaveLength(1)); // initial page load
 
     await userEvent.type(screen.getByLabelText('Search orders'), 'mumbai');

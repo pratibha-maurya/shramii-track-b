@@ -1,4 +1,4 @@
-import type { Address, Agent, Cart, DishResult, FoodCategory, LatLng, Order, OrderDetail, OrderPage, OrderStatus, PendingVendor, Photo, RestaurantDetail, RestaurantPage, User, VendorProfile } from '../types';
+import type { Address, UserStatus, Agent, Cart, DishResult, FoodCategory, LatLng, Order, OrderDetail, OrderPage, OrderStatus, AdminRestaurantRow, AdminStats, AdminUserRow, ManagedRole, Page, Photo, RestaurantDetail, RestaurantPage, User, VendorProfile } from '../types';
 import { api, patchJson, postJson } from './http';
 import type { LoginInput, SignupInput } from '../schemas/auth';
 
@@ -140,7 +140,27 @@ export const kitchenApi = {
   reject: (orderId: string, reason: string) => patchJson<Order & { refunded: boolean }>(`/orders/${orderId}/reject`, { reason }),
 };
 
-export const vendorAdminApi = {
-  pending: () => api<PendingVendor[]>('/users/vendors/pending'),
-  setStatus: (id: string, status: 'ACTIVE' | 'REJECTED' | 'BLOCKED') => patchJson<{ id: string; status: string }>(`/users/vendors/${id}/status`, { status }),
+export interface AdminUserFilters {
+  role: ManagedRole;
+  status?: UserStatus;
+  q?: string;
+  page: number;
+}
+
+export const adminApi = {
+  stats: () => api<AdminStats>('/admin/stats'),
+  users: ({ role, status, q, page }: AdminUserFilters) => {
+    const params = new URLSearchParams({ role, page: String(page) });
+    if (status) params.set('status', status);
+    if (q) params.set('q', q);
+    return api<Page<AdminUserRow>>(`/admin/users?${params.toString()}`);
+  },
+  setUserStatus: (id: string, status: 'ACTIVE' | 'REJECTED' | 'BLOCKED') => patchJson<{ id: string; status: UserStatus }>(`/admin/users/${id}/status`, { status }),
+  restaurants: (q: string, page: number) => {
+    const params = new URLSearchParams({ page: String(page) });
+    if (q) params.set('q', q);
+    return api<Page<AdminRestaurantRow>>(`/admin/restaurants?${params.toString()}`);
+  },
+  updateRestaurant: (id: string, changes: { listed?: boolean; acceptingOrders?: boolean }) => patchJson<void>(`/admin/restaurants/${id}`, changes),
+  cancelOrder: (orderId: string, reason: string) => patchJson<Order & { refunded: boolean }>(`/orders/${orderId}/cancel`, { reason }),
 };

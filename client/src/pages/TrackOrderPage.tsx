@@ -32,7 +32,7 @@ const STATUS_MESSAGE: Record<OrderDetail['status'], string> = {
   ASSIGNED: '', // the live map is shown instead
   PICKED_UP: '',
   DELIVERED: 'This order has been delivered. Enjoy your meal!',
-  CANCELLED: 'The restaurant could not take this order, so it was cancelled and your payment refunded.',
+  CANCELLED: 'This order was cancelled. If you had paid, the full amount has been refunded.',
 };
 
 const CONNECTION_STYLE: Record<ConnectionState, string> = {

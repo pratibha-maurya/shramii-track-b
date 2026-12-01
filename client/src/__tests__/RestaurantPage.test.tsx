@@ -15,7 +15,7 @@ const dish = (overrides: Partial<MenuItem>): MenuItem => ({
 const restaurant: RestaurantDetail = {
   id: 'r1', slug: 'dum-darbar', name: 'Dum Darbar', cuisines: ['Biryani', 'Mughlai'], image: '/x.webp', area: 'Fraser Road', city: 'Patna',
   rating: 4.5, ratingCount: 2140, costForTwo: 60000, deliveryMinutes: 35, pureVeg: false, opensAt: '11:00', closesAt: '23:30', isOpen: true,
-  description: 'Dum biryani', address: '14 Fraser Road', location: { lat: 0, lng: 0 }, acceptingOrders: true,
+  description: 'Dum biryani', address: '14 Fraser Road', location: { lat: 0, lng: 0 }, acceptingOrders: true, listed: true,
   menu: [
     dish({}),
     dish({ id: 'd2', name: 'Veg Dum Pulao', isVeg: true, isBestseller: false, price: 22900 }),

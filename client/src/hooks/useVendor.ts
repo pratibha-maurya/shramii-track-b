@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { kitchenApi, vendorAdminApi, vendorApi, type DishInput, type KitchenStep, type RestaurantInput } from '../api/endpoints';
+import { kitchenApi, vendorApi, type DishInput, type KitchenStep, type RestaurantInput } from '../api/endpoints';
 import { getSocket } from '../lib/socket';
 import type { OrderStatus, RestaurantDetail, VendorProfile } from '../types';
 import { orderKeys } from './useOrders';
@@ -9,7 +9,6 @@ export const vendorKeys = {
   me: ['vendor', 'me'] as const,
   photos: ['vendor', 'photos'] as const,
   categories: ['vendor', 'categories'] as const,
-  pending: ['admin', 'pending-vendors'] as const,
 };
 
 /** Approval status + the owner's restaurant (with its full menu). */
@@ -90,18 +89,4 @@ export function useRestaurantLive(enabled: boolean): number {
   }, [enabled, queryClient]);
 
   return newOrders;
-}
-
-// ---- Admin: approving restaurant owners ------------------------------------
-
-export function usePendingVendors() {
-  return useQuery({ queryKey: vendorKeys.pending, queryFn: vendorAdminApi.pending });
-}
-
-export function useSetVendorStatus() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: 'ACTIVE' | 'REJECTED' }) => vendorAdminApi.setStatus(id, status),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: vendorKeys.pending }),
-  });
 }

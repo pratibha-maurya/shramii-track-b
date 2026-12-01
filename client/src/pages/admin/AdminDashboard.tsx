@@ -1,50 +1,39 @@
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ordersApi } from '../../api/endpoints';
 import { PageHeader } from '../../components/Brand';
 import { ErrorMessage, errorMessage } from '../../components/Feedback';
-import { inputClass, linkClass } from '../../components/FormField';
-import { OrderListSection } from '../../components/OrderListSection';
-import { useDebouncedValue } from '../../hooks/useDebouncedValue';
-import { isOutForDelivery, ORDER_STATUSES, type Agent, type Order, type OrderStatus } from '../../types';
-import { AssignControl } from './AssignControl';
-import { PendingVendors } from './PendingVendors';
+import type { Order } from '../../types';
+import { AdminOrderActions } from './AdminOrderActions';
+import { OrdersTab } from './OrdersTab';
+import { OverviewTab } from './OverviewTab';
+import { PeopleTab } from './PeopleTab';
+import { RestaurantsTab } from './RestaurantsTab';
 
-function AdminActions({ order, agents }: { order: Order; agents: Agent[] }) {
-  // An agent is assigned once the food is ready, so the live route starts at the restaurant.
-  if (order.status === 'READY') return <AssignControl orderId={order.id} agents={agents} />;
-  if (order.status === 'PAID' || order.status === 'ACCEPTED' || order.status === 'PREPARING') {
-    return <span className="text-sm text-stone-500">At the restaurant</span>;
-  }
-  if (isOutForDelivery(order.status)) {
-    return (
-      <Link to={`/admin/orders/${order.id}`} className={linkClass}>
-        Track live →
-      </Link>
-    );
-  }
-  return null;
-}
+const TABS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'orders', label: 'Orders' },
+  { id: 'people', label: 'People' },
+  { id: 'restaurants', label: 'Restaurants' },
+] as const;
+type Tab = (typeof TABS)[number]['id'];
 
 export default function AdminDashboard() {
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState<OrderStatus | ''>('');
-  // Wait until typing pauses before asking the server, instead of one request per key press.
-  const q = useDebouncedValue(search.trim(), 300);
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = TABS.some((t) => t.id === params.get('tab')) ? (params.get('tab') as Tab) : 'overview';
 
-  // Agents rarely change, so the list is cached for 5 minutes (staleTime).
+  // Agents rarely change, so the list is cached for 5 minutes (staleTime). Blocking one refreshes it.
   const agents = useQuery({ queryKey: ['agents'], queryFn: ordersApi.agents, staleTime: 5 * 60_000 });
   const agentList = agents.data;
-  const renderActions = useCallback((order: Order) => <AdminActions order={order} agents={agentList ?? []} />, [agentList]);
+  // Stable while the agent list doesn't change, so memoised order rows don't re-render.
+  const renderActions = useCallback((order: Order) => <AdminOrderActions order={order} agents={agentList ?? []} />, [agentList]);
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Admin" title="All orders">
-        Search and filter every order. Once a restaurant marks an order ready, assign it to a delivery agent.
+      <PageHeader eyebrow="Admin" title="Shramii admin">
+        Orders, customers, restaurant owners, agents and restaurants in one place.
       </PageHeader>
-      <PendingVendors />
       {/* Without this the "Choose agent" dropdown would just be empty, with no explanation. */}
       {agents.isError && (
         <ErrorMessage
@@ -52,47 +41,23 @@ export default function AdminDashboard() {
           onRetry={() => void agents.refetch()}
         />
       )}
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <div className="relative flex-1">
-          <svg aria-hidden="true" viewBox="0 0 24 24" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" strokeLinecap="round" />
-          </svg>
-          <input
-            type="search"
-            aria-label="Search orders"
-            placeholder="Search item or address"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            className={`${inputClass} pl-10`}
-          />
-        </div>
-        <select
-          aria-label="Filter by status"
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value as OrderStatus | '');
-            setPage(1);
-          }}
-          className={`${inputClass} sm:w-48`}
-        >
-          <option value="">All statuses</option>
-          {ORDER_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-      </div>
-      <OrderListSection
-        filters={{ page, q: q || undefined, status: status || undefined }}
-        onPageChange={setPage}
-        renderActions={renderActions}
-        emptyText="No orders match."
-      />
+      <nav aria-label="Admin sections" className="flex gap-1 overflow-x-auto border-b border-stone-200">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            aria-current={tab === t.id ? 'page' : undefined}
+            onClick={() => setParams({ tab: t.id })}
+            className={`shrink-0 border-b-2 px-4 py-2 text-sm font-semibold ${tab === t.id ? 'border-brand-700 text-brand-800' : 'border-transparent text-stone-500 hover:text-ink'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </nav>
+      {tab === 'overview' && <OverviewTab renderActions={renderActions} />}
+      {tab === 'orders' && <OrdersTab renderActions={renderActions} />}
+      {tab === 'people' && <PeopleTab />}
+      {tab === 'restaurants' && <RestaurantsTab />}
     </div>
   );
 }

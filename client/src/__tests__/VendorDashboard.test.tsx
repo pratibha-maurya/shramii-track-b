@@ -13,7 +13,7 @@ const vendor: User = { id: 'v1', name: 'Vikram', email: 'vendor@shramii.test', r
 const restaurant: RestaurantDetail = {
   id: 'r1', slug: 'dum-darbar', name: 'Dum Darbar', cuisines: ['Biryani'], image: '/x.webp', area: 'Fraser Road', city: 'Patna',
   rating: 4.5, ratingCount: 10, costForTwo: 60000, deliveryMinutes: 35, pureVeg: false, opensAt: '11:00', closesAt: '23:00', isOpen: true,
-  description: 'Dum biryani', address: '14 Fraser Road', location: { lat: 25.61, lng: 85.14 }, acceptingOrders: true,
+  description: 'Dum biryani', address: '14 Fraser Road', location: { lat: 25.61, lng: 85.14 }, acceptingOrders: true, listed: true,
   menu: [{ id: 'd1', restaurantId: 'r1', name: 'Chicken Dum Biryani', description: '', category: 'biryani', section: 'Biryani', price: 29900, isVeg: false, image: null, isAvailable: true, isBestseller: false }],
 };
 
@@ -105,14 +105,16 @@ describe('PendingVendors (admin)', () => {
 
   it('approves a waiting restaurant owner', async () => {
     const fetchMock = mockFetch({
-      'GET /api/users/vendors/pending': { body: [{ id: 'p1', name: 'Priya', email: 'p@x.com', createdAt: '2026-12-01T10:00:00Z' }] },
-      'PATCH /api/users/vendors/p1/status': { body: { id: 'p1', status: 'ACTIVE' } },
+      'GET /api/admin/users': {
+        body: { items: [{ id: 'p1', name: 'Priya', email: 'p@x.com', role: 'VENDOR', status: 'PENDING', orders: 0, createdAt: '2026-12-01T10:00:00Z' }], page: 1, limit: 20, total: 1 },
+      },
+      'PATCH /api/admin/users/p1/status': { body: { id: 'p1', status: 'ACTIVE' } },
     });
     renderWithProviders(<PendingVendors />, { user: admin });
 
     await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     await waitFor(() => {
-      const call = fetchMock.mock.calls.findIndex(([url]) => url === '/api/users/vendors/p1/status');
+      const call = fetchMock.mock.calls.findIndex(([url]) => url === '/api/admin/users/p1/status');
       expect(sentBody(fetchMock, call)).toEqual({ status: 'ACTIVE' });
     });
   });
