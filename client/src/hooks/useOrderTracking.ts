@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { reportUnauthorized } from '../api/http';
 import { getSocket } from '../lib/socket';
 import type { LocationPing } from '../types';
 import { orderKeys } from './useOrders';
@@ -34,7 +35,15 @@ export function useOrderTracking(orderId: string, onLocation: (ping: LocationPin
       if (event.orderId === orderId) void queryClient.invalidateQueries({ queryKey: orderKeys.all });
     };
     const handleDisconnect = () => setConnection('reconnecting');
-    const handleConnectError = (err: Error) => setConnection(err.message === 'unauthorized' ? 'denied' : 'reconnecting');
+    const handleConnectError = (err: Error) => {
+      // The server refused the handshake because the login cookie expired: same as a 401, log out.
+      if (err.message === 'unauthorized') {
+        reportUnauthorized();
+        return;
+      }
+      // Server down or network lost: Socket.IO keeps retrying, we show "reconnecting".
+      setConnection('reconnecting');
+    };
 
     socket.on('connect', subscribe);
     socket.on('location', handleLocation);

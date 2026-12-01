@@ -17,6 +17,14 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler): void {
   onUnauthorized = handler;
 }
 
+/**
+ * For code that is not a fetch call (the live-tracking socket) to report "session expired".
+ * Runs the same logout handler as a 401 from the API.
+ */
+export function reportUnauthorized(): void {
+  onUnauthorized();
+}
+
 interface ErrorBody {
   message?: string;
   errors?: { field: string; message: string }[];
