@@ -124,6 +124,12 @@ AI (Claude) was used to:
 
 - **Scaffold the project and write the first version of most files** (server routes, React components, tests).
 - **Draft the documentation** (README, CONCEPTS.md, OPTIMIZATION.md). The first draft of the CONCEPTS.md answers was written with AI help.
+- **Audit the finished project against the assignment and fix what it found.** It compared every Track B requirement with the code, ran the app in a real browser (Playwright with Edge), and fixed four problems:
+  - an order with a Patna address was tracked in Mumbai, because the pickup point was fixed (now `server/src/orders/cityLocator.ts`);
+  - broken JSON and oversized request bodies returned 500 instead of 400 and 413;
+  - the order and signup forms had no length limits, while the server did;
+  - review notes were left in some code comments.
+- **Run the app and git commands** (installing packages, running tests, committing and pushing).
 
 <!-- TODO before submitting: after you rewrite CONCEPTS.md yourself, update the line above to say so (only once it is true). -->
 
