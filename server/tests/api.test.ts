@@ -102,3 +102,16 @@ describe('error responses', () => {
     expect(res.body.message).toBe('Not found');
   });
 });
+
+describe('who am I', () => {
+  it('answers 200 with user null when logged out, so page loads log no 401', async () => {
+    const res = await request(app).get('/api/auth/me').expect(200);
+    expect(res.body.user).toBeNull();
+  });
+
+  it('returns the logged-in user', async () => {
+    const agent = await loginAs('admin@shramii.test', 'Admin@123');
+    const res = await agent.get('/api/auth/me').expect(200);
+    expect(res.body.user).toMatchObject({ email: 'admin@shramii.test', role: 'ADMIN' });
+  });
+});

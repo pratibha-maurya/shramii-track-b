@@ -41,7 +41,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers: { 'Content-Type': 'application/json', ...init.headers },
   });
 
-  if (res.status === 401 && path !== '/auth/login' && path !== '/auth/me') {
+  if (res.status === 401 && path !== '/auth/login') {
     onUnauthorized();
   }
   if (!res.ok) {

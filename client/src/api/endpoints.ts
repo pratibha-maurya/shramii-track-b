@@ -4,7 +4,7 @@ import type { LoginInput, SignupInput } from '../schemas/auth';
 import type { CreateOrderInput } from '../schemas/order';
 
 export const authApi = {
-  me: () => api<{ user: User }>('/auth/me'),
+  me: () => api<{ user: User | null }>('/auth/me'),
   login: (input: LoginInput) => postJson<{ user: User }>('/auth/login', input),
   signup: (input: SignupInput) => postJson<{ user: User }>('/auth/signup', input),
   logout: () => postJson<void>('/auth/logout', {}),

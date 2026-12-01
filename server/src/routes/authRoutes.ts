@@ -3,8 +3,7 @@ import { Router, type Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { AUTH_COOKIE, config } from '../config.js';
 import type { Database } from '../db.js';
-import { signToken } from '../auth/jwt.js';
-import { currentUser, requireAuth } from '../auth/middleware.js';
+import { signToken, verifyToken } from '../auth/jwt.js';
 import { HttpError } from '../http/errors.js';
 import { loginSchema, signupSchema } from '../schemas.js';
 import type { PublicUser, User } from '../types.js';
@@ -65,8 +64,10 @@ export function authRoutes(db: Database): Router {
     res.status(204).end();
   });
 
-  router.get('/me', requireAuth, (req, res) => {
-    res.json({ user: currentUser(req) });
+  // "Who am I?" on page load. Logged out is a normal answer here (user: null), not an error,
+  // so the browser console stays free of 401s on every visit to the login page.
+  router.get('/me', (req, res) => {
+    res.json({ user: verifyToken(req.cookies?.[AUTH_COOKIE] as string | undefined) });
   });
 
   return router;
