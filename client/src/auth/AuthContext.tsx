@@ -3,7 +3,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useNavigate } from 'react-router-dom';
 import { authApi } from '../api/endpoints';
 import { setUnauthorizedHandler } from '../api/http';
-import { disconnectSocket } from '../lib/socket';
 import type { LoginInput, SignupInput } from '../schemas/auth';
 import type { User } from '../types';
 
@@ -27,7 +26,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const clearSession = useCallback(() => {
     setUser(null);
     queryClient.clear(); // don't leave the previous user's orders in the cache
-    disconnectSocket();
+    // Imported lazily so socket.io-client stays out of the login page bundle.
+    void import('../lib/socket').then((m) => m.disconnectSocket());
   }, [queryClient]);
 
   // Restore the session from the httpOnly cookie on first load.

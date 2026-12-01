@@ -17,7 +17,7 @@ const CONNECTION_LABEL: Record<ConnectionState, string> = {
   denied: 'Not allowed to track this order',
 };
 
-export function TrackOrderPage() {
+export default function TrackOrderPage() {
   const { id = '' } = useParams();
   const { user } = useAuth();
   const { data: order, isPending, error, refetch } = useOrder(id);

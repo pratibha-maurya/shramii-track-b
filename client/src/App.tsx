@@ -1,16 +1,20 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import { ProtectedRoute } from './auth/ProtectedRoute';
 import { homePath } from './auth/roles';
 import { FullPageSpinner } from './components/Feedback';
 import { Layout } from './components/Layout';
-import AdminDashboard from './pages/admin/AdminDashboard';
-import AgentDashboard from './pages/agent/AgentDashboard';
-import CustomerDashboard from './pages/customer/CustomerDashboard';
-import { PaymentResultPage } from './pages/customer/PaymentResultPage';
 import { LoginPage } from './pages/LoginPage';
 import { SignupPage } from './pages/SignupPage';
-import { TrackOrderPage } from './pages/TrackOrderPage';
+
+// Each dashboard (and the Leaflet map page) is its own chunk, downloaded only when that route opens.
+// A customer never downloads the admin code, and nobody downloads Leaflet just to log in.
+const CustomerDashboard = lazy(() => import('./pages/customer/CustomerDashboard'));
+const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const AgentDashboard = lazy(() => import('./pages/agent/AgentDashboard'));
+const TrackOrderPage = lazy(() => import('./pages/TrackOrderPage'));
+const PaymentResultPage = lazy(() => import('./pages/customer/PaymentResultPage'));
 
 function HomeRedirect() {
   const { user, loading } = useAuth();
@@ -20,25 +24,27 @@ function HomeRedirect() {
 
 export function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/signup" element={<SignupPage />} />
-      <Route element={<Layout />}>
-        <Route element={<ProtectedRoute allow={['CUSTOMER']} />}>
-          <Route path="/customer" element={<CustomerDashboard />} />
-          <Route path="/customer/orders/:id" element={<TrackOrderPage />} />
-          <Route path="/customer/payment-result" element={<PaymentResultPage />} />
+    <Suspense fallback={<FullPageSpinner />}>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SignupPage />} />
+        <Route element={<Layout />}>
+          <Route element={<ProtectedRoute allow={['CUSTOMER']} />}>
+            <Route path="/customer" element={<CustomerDashboard />} />
+            <Route path="/customer/orders/:id" element={<TrackOrderPage />} />
+            <Route path="/customer/payment-result" element={<PaymentResultPage />} />
+          </Route>
+          <Route element={<ProtectedRoute allow={['ADMIN']} />}>
+            <Route path="/admin" element={<AdminDashboard />} />
+            <Route path="/admin/orders/:id" element={<TrackOrderPage />} />
+          </Route>
+          <Route element={<ProtectedRoute allow={['AGENT']} />}>
+            <Route path="/agent" element={<AgentDashboard />} />
+            <Route path="/agent/orders/:id" element={<TrackOrderPage />} />
+          </Route>
         </Route>
-        <Route element={<ProtectedRoute allow={['ADMIN']} />}>
-          <Route path="/admin" element={<AdminDashboard />} />
-          <Route path="/admin/orders/:id" element={<TrackOrderPage />} />
-        </Route>
-        <Route element={<ProtectedRoute allow={['AGENT']} />}>
-          <Route path="/agent" element={<AgentDashboard />} />
-          <Route path="/agent/orders/:id" element={<TrackOrderPage />} />
-        </Route>
-      </Route>
-      <Route path="*" element={<HomeRedirect />} />
-    </Routes>
+        <Route path="*" element={<HomeRedirect />} />
+      </Routes>
+    </Suspense>
   );
 }

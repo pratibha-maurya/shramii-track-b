@@ -8,7 +8,7 @@ import { orderKeys } from '../../hooks/useOrders';
 type Result = { kind: 'checking' } | { kind: 'success' } | { kind: 'failed'; message: string };
 
 /** Stripe sends the customer back here. We ask OUR server to verify with Stripe before showing success. */
-export function PaymentResultPage() {
+export default function PaymentResultPage() {
   const [params] = useSearchParams();
   const orderId = params.get('orderId');
   const sessionId = params.get('session_id');
