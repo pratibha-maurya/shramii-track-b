@@ -49,6 +49,13 @@ export function orderRoutes(orders: OrderService, checkout: CheckoutService, ref
     res.json({ ...order, refunded });
   });
 
+  router.patch('/:id/cancel', requireRole('ADMIN'), async (req, res) => {
+    const { reason } = rejectOrderSchema.parse(req.body);
+    const order = orders.cancelByAdmin(req.params.id as string, reason);
+    const refunded = await refund(order.id);
+    res.json({ ...order, refunded });
+  });
+
   router.patch('/:id/picked-up', requireRole('AGENT'), (req, res) => {
     res.json(orders.markPickedUp(currentUser(req), req.params.id as string));
   });

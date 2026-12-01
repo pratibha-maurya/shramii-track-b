@@ -4,6 +4,7 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { config } from './config.js';
 import type { Database } from './db.js';
+import { rejectBlockedAccounts } from './auth/middleware.js';
 import { errorHandler, notFoundHandler } from './http/errors.js';
 import { serveClient } from './http/staticClient.js';
 import type { OrderService } from './orders/orderService.js';
@@ -21,6 +22,8 @@ import { CheckoutService } from './orders/checkoutService.js';
 import { cartRoutes } from './routes/cartRoutes.js';
 import { refundOrder } from './payments/refund.js';
 import { vendorRoutes } from './routes/vendorRoutes.js';
+import { adminRoutes } from './routes/adminRoutes.js';
+import { AdminService } from './admin/adminService.js';
 import { VendorService } from './vendor/vendorService.js';
 
 export interface AppDeps {
@@ -56,6 +59,7 @@ export function createApp({ db, orders, payments, staticDir = config.staticDir, 
   app.use(cors({ origin: config.clientUrl, credentials: true }));
   app.use(express.json({ limit: '10kb' }));
   app.use(cookieParser());
+  app.use('/api', rejectBlockedAccounts(db));
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
@@ -63,6 +67,7 @@ export function createApp({ db, orders, payments, staticDir = config.staticDir, 
   app.use('/api/auth', authRoutes(db));
   app.use('/api/orders', orderRoutes(orders, checkout, (orderId) => refundOrder(db, payments, orderId)));
   app.use('/api/users', userRoutes(db));
+  app.use('/api/admin', adminRoutes(new AdminService(db)));
   app.use('/api/payments', paymentRoutes(db, orders, payments));
   const catalog = new CatalogRepository(db);
   app.use('/api/catalog', catalogRoutes(catalog, clock));

@@ -174,7 +174,7 @@ export class VendorService {
 
   private detail(restaurantId: string): RestaurantDetail {
     const { slug } = this.db.sql.prepare('SELECT slug FROM restaurants WHERE id = ?').get(restaurantId) as { slug: string };
-    const restaurant = this.catalog.getRestaurant(slug, localNow(this.clock));
+    const restaurant = this.catalog.getRestaurant(slug, localNow(this.clock), true); // owners still see a hidden restaurant
     if (!restaurant) throw new HttpError(404, 'Restaurant not found');
     return restaurant;
   }

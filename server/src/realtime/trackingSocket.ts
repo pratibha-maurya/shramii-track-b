@@ -21,7 +21,12 @@ const restaurantRoom = (restaurantId: string) => `restaurant:${restaurantId}`;
  * - A client can only join the room of an order it is allowed to see.
  * - The simulator pushes a location to that room every few seconds.
  */
-export function attachTracking(httpServer: HttpServer, orders: OrderService): { io: Server; simulator: RouteSimulator } {
+/** isBlocked: asks the database whether an account is blocked (a valid token is not enough). */
+export function attachTracking(
+  httpServer: HttpServer,
+  orders: OrderService,
+  isBlocked: (userId: string) => boolean,
+): { io: Server; simulator: RouteSimulator } {
   // Short heartbeat so a dead connection is noticed within ~15 s (default is ~45 s).
   const io = new Server(httpServer, {
     cors: { origin: config.clientUrl, credentials: true },
@@ -35,7 +40,7 @@ export function attachTracking(httpServer: HttpServer, orders: OrderService): { 
   io.use((socket, next) => {
     const cookies = parseCookie(socket.handshake.headers.cookie ?? '');
     const user = verifyToken(cookies[AUTH_COOKIE]);
-    if (!user) {
+    if (!user || isBlocked(user.id)) {
       next(new Error('unauthorized'));
       return;
     }

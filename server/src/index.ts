@@ -18,7 +18,7 @@ async function main(): Promise<void> {
   const orders = new OrderService(db);
   const app = createApp({ db, orders, payments: createPaymentProvider() });
   const httpServer = createServer(app);
-  const { io, simulator } = attachTracking(httpServer, orders);
+  const { io, simulator } = attachTracking(httpServer, orders, (id) => db.findUserById(id)?.status === 'BLOCKED');
 
   // After a restart, resume tracking for orders that are still out for delivery.
   [...db.listOrdersByStatus('ASSIGNED'), ...db.listOrdersByStatus('PICKED_UP')].forEach((o) => simulator.start(o));

@@ -84,7 +84,7 @@ export class CartService {
    */
   setQuantity(customerId: string, menuItemId: string, quantity: number, replace = false): CartWithoutBill {
     const dish = this.db.sql
-      .prepare('SELECT m.restaurant_id, m.is_available, r.name AS restaurant_name FROM menu_items m JOIN restaurants r ON r.id = m.restaurant_id WHERE m.id = ?')
+      .prepare('SELECT m.restaurant_id, m.is_available, r.name AS restaurant_name FROM menu_items m JOIN restaurants r ON r.id = m.restaurant_id WHERE m.id = ? AND r.listed = 1')
       .get(menuItemId) as { restaurant_id: string; is_available: number; restaurant_name: string } | undefined;
     if (!dish) throw new HttpError(404, 'Dish not found');
 

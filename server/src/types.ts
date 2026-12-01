@@ -134,6 +134,8 @@ export interface MenuItem {
 /** Full restaurant page: summary + details + menu. */
 export interface RestaurantDetail extends RestaurantSummary {
   description: string;
+  /** false = hidden from the site by an admin. */
+  listed: boolean;
   address: string;
   location: LatLng;
   acceptingOrders: boolean;

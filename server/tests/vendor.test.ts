@@ -58,10 +58,10 @@ describe('restaurant owner approval', () => {
     expect(refused.body.code).toBe('VENDOR_NOT_APPROVED');
 
     const admin = await loginAs('admin@shramii.test', 'Admin@123');
-    const pending = (await admin.get('/api/users/vendors/pending').expect(200)).body as { id: string; email: string }[];
+    const pending = (await admin.get('/api/admin/users?role=VENDOR&status=PENDING').expect(200)).body.items as { id: string; email: string }[];
     const lalan = pending.find((v) => v.email === 'lalan@x.com');
     if (!lalan) throw new Error('not listed');
-    await admin.patch(`/api/users/vendors/${lalan.id}/status`).send({ status: 'ACTIVE' }).expect(200);
+    await admin.patch(`/api/admin/users/${lalan.id}/status`).send({ status: 'ACTIVE' }).expect(200);
 
     const created = (await owner.post('/api/vendor/restaurant').send(newRestaurant).expect(201)).body;
     expect(created).toMatchObject({ slug: 'litti-corner', name: 'Litti Corner', costForTwo: 20000, pureVeg: true, menu: [] });
@@ -71,11 +71,11 @@ describe('restaurant owner approval', () => {
 
   it('only admins can approve, and a blocked account cannot log in', async () => {
     const customer = await loginAs('customer@shramii.test', 'Customer@123');
-    await customer.get('/api/users/vendors/pending').expect(403);
+    await customer.get('/api/admin/users?role=VENDOR').expect(403);
 
     const admin = await loginAs('admin@shramii.test', 'Admin@123');
     const vendorId = db.findUserByEmail('vendor@shramii.test')?.id;
-    await admin.patch(`/api/users/vendors/${vendorId}/status`).send({ status: 'BLOCKED' }).expect(200);
+    await admin.patch(`/api/admin/users/${vendorId}/status`).send({ status: 'BLOCKED' }).expect(200);
     const res = await request(app).post('/api/auth/login').send({ email: 'vendor@shramii.test', password: 'Vendor@123' }).expect(403);
     expect(res.body.message).toMatch(/blocked/);
   });
@@ -149,7 +149,7 @@ describe("restaurant owner's orders", () => {
 describe('live restaurant updates', () => {
   it("pushes a newly paid order to the owner's dashboard", async () => {
     const http = createServer(app);
-    const { io, simulator } = attachTracking(http, orders);
+    const { io, simulator } = attachTracking(http, orders, () => false);
     await new Promise<void>((resolve) => http.listen(0, resolve));
     const vendorUser = db.findUserByEmail('vendor@shramii.test');
     if (!vendorUser) throw new Error('seed vendor missing');

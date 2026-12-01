@@ -163,4 +163,9 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE orders ADD COLUMN cancel_reason TEXT;
   ALTER TABLE payments ADD COLUMN refunded_at TEXT;
   `,
+
+  // 5: admins can hide a restaurant from the site (e.g. a complaint) without deleting it or its orders.
+  `
+  ALTER TABLE restaurants ADD COLUMN listed INTEGER NOT NULL DEFAULT 1;
+  `,
 ];

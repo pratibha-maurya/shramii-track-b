@@ -49,6 +49,7 @@ interface RestaurantRow {
   opens_at: string;
   closes_at: string;
   accepting_orders: number;
+  listed: number;
   is_open: number;
 }
 
@@ -136,7 +137,8 @@ export class CatalogRepository {
       params.now = query.now;
     }
 
-    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    where.push('r.listed = 1'); // hidden restaurants never appear in the public list
+    const whereSql = `WHERE ${where.join(' AND ')}`;
     const { total } = this.db.sql.prepare(`SELECT COUNT(*) AS total FROM restaurants r ${whereSql}`).get(params) as { total: number };
     const rows = this.db.sql
       .prepare(
@@ -148,9 +150,10 @@ export class CatalogRepository {
   }
 
   /** Restaurant page: details plus its whole menu, in two queries (not one per menu item). */
-  getRestaurant(slug: string, now: string): RestaurantDetail | undefined {
+  /** Restaurant page. Hidden restaurants are found only with includeHidden (their owner's dashboard). */
+  getRestaurant(slug: string, now: string, includeHidden = false): RestaurantDetail | undefined {
     const row = this.db.sql
-      .prepare(`SELECT r.*, ${IS_OPEN_SQL} AS is_open FROM restaurants r WHERE r.slug = :slug`)
+      .prepare(`SELECT r.*, ${IS_OPEN_SQL} AS is_open FROM restaurants r WHERE r.slug = :slug${includeHidden ? '' : ' AND r.listed = 1'}`)
       .get({ slug, now }) as RestaurantRow | undefined;
     if (!row) return undefined;
     const menu = this.db.sql
@@ -162,6 +165,7 @@ export class CatalogRepository {
       address: row.address,
       location: { lat: row.lat, lng: row.lng },
       acceptingOrders: row.accepting_orders === 1,
+      listed: row.listed === 1,
       menu: menu.map(toMenuItem),
     };
   }
@@ -172,7 +176,7 @@ export class CatalogRepository {
       .prepare(
         `SELECT m.*, r.slug AS restaurant_slug, r.name AS restaurant_name
          FROM menu_items m JOIN restaurants r ON r.id = m.restaurant_id
-         WHERE m.name LIKE :q ESCAPE '\\' AND m.is_available = 1
+         WHERE m.name LIKE :q ESCAPE '\\' AND m.is_available = 1 AND r.listed = 1
          ORDER BY r.rating DESC, m.is_bestseller DESC LIMIT :limit`,
       )
       .all({ q: likePattern(q), limit }) as unknown as (MenuItemRow & { restaurant_slug: string; restaurant_name: string })[];
@@ -181,7 +185,9 @@ export class CatalogRepository {
 
   /** Category slugs that have at least one available dish, so the homepage never shows an empty category. */
   categoriesInUse(): Set<string> {
-    const rows = this.db.sql.prepare('SELECT DISTINCT category FROM menu_items WHERE is_available = 1').all() as unknown as {
+    const rows = this.db.sql
+      .prepare('SELECT DISTINCT m.category FROM menu_items m JOIN restaurants r ON r.id = m.restaurant_id WHERE m.is_available = 1 AND r.listed = 1')
+      .all() as unknown as {
       category: string;
     }[];
     return new Set(rows.map((r) => r.category));

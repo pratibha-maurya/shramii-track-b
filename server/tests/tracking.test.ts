@@ -107,7 +107,7 @@ describe('tracking socket', () => {
     await seedUsers(db);
     orders = new OrderService(db);
     httpServer = createServer();
-    const { io, simulator } = attachTracking(httpServer, orders);
+    const { io, simulator } = attachTracking(httpServer, orders, (id) => db.findUserById(id)?.status === 'BLOCKED');
     stopTracking = async () => {
       simulator.stopAll();
       await io.close();
@@ -239,5 +239,12 @@ describe('tracking socket', () => {
     expect(await sendGps(other, { orderId: order.id, lat: 25.6, lng: 85.13 })).toEqual({ ok: false, message: 'Not your delivery' });
     expect(await sendGps(agentSocket, { orderId: order.id, lat: 28.6, lng: 77.2 })).toEqual({ ok: false, message: 'Location is outside the delivery area' });
     expect(await sendGps(agentSocket, { orderId: order.id, lat: 'x' })).toEqual({ ok: false, message: 'Invalid location' });
+  });
+
+  it('refuses the socket of a blocked account, even with a valid token', async () => {
+    const customer = user('customer@shramii.test');
+    db.updateUserStatus(customer.id, 'BLOCKED');
+    const error = await waitFor<Error>(openSocket(customer), 'connect_error');
+    expect(error.message).toBe('unauthorized');
   });
 });

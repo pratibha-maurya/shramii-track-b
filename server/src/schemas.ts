@@ -3,7 +3,7 @@ import { CATEGORY_SLUGS } from './catalog/categories.js';
 import { RESTAURANT_SORTS } from './catalog/catalogRepository.js';
 import { MAX_QUANTITY } from './cart/cartService.js';
 import { PHOTO_PATHS } from './catalog/photoLibrary.js';
-import { ORDER_STATUSES } from './types.js';
+import { ORDER_STATUSES, USER_STATUSES } from './types.js';
 
 const email = z.string().trim().toLowerCase().email('Enter a valid email');
 
@@ -152,3 +152,23 @@ export const agentLocationSchema = z.object({
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
 });
+
+// ---- Admin -----------------------------------------------------------------
+
+export const adminUsersQuery = z.object({
+  role: z.enum(['CUSTOMER', 'AGENT', 'VENDOR']),
+  status: z.enum(USER_STATUSES).optional(),
+  q: z.string().trim().max(50).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const adminRestaurantsQuery = z.object({
+  q: z.string().trim().max(50).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const adminRestaurantUpdate = z
+  .object({ listed: z.boolean().optional(), acceptingOrders: z.boolean().optional() })
+  .refine((v) => v.listed !== undefined || v.acceptingOrders !== undefined, 'Nothing to change');

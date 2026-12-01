@@ -5,16 +5,17 @@ import type { Order, OrderDetail, OrderStatus, PublicUser } from '../types.js';
 
 /**
  * The only allowed status moves. Anything else is rejected with 409.
- * One straight line, except that a restaurant may reject a paid order (PAID → CANCELLED).
+ * One straight line, and any unfinished order can be CANCELLED (by its restaurant while it is new,
+ * by an admin at any step). Delivered and cancelled orders never change again.
  */
 const NEXT_STATUS: Record<OrderStatus, readonly OrderStatus[]> = {
-  CREATED: ['PAID'],
+  CREATED: ['PAID', 'CANCELLED'],
   PAID: ['ACCEPTED', 'CANCELLED'],
-  ACCEPTED: ['PREPARING'],
-  PREPARING: ['READY'],
-  READY: ['ASSIGNED'],
-  ASSIGNED: ['PICKED_UP'],
-  PICKED_UP: ['DELIVERED'],
+  ACCEPTED: ['PREPARING', 'CANCELLED'],
+  PREPARING: ['READY', 'CANCELLED'],
+  READY: ['ASSIGNED', 'CANCELLED'],
+  ASSIGNED: ['PICKED_UP', 'CANCELLED'],
+  PICKED_UP: ['DELIVERED', 'CANCELLED'],
   DELIVERED: [],
   CANCELLED: [],
 };
@@ -110,7 +111,7 @@ export class OrderService {
     const order = this.findById(orderId);
     if (!order) throw new HttpError(404, 'Order not found');
     const agent = this.db.findUserById(agentId);
-    if (agent?.role !== 'AGENT') throw new HttpError(400, 'Agent not found');
+    if (agent?.role !== 'AGENT' || agent.status !== 'ACTIVE') throw new HttpError(400, 'Agent not found or not active');
     return this.moveTo(order, 'ASSIGNED', { agentId });
   }
 
@@ -130,7 +131,16 @@ export class OrderService {
 
   /** The restaurant can't take a paid order. The caller then refunds the payment. */
   reject(vendor: PublicUser, orderId: string, reason: string): Order {
-    return this.moveTo(this.getVisible(vendor, orderId), 'CANCELLED', { cancelReason: reason });
+    const order = this.getVisible(vendor, orderId);
+    if (order.status !== 'PAID') throw new HttpError(409, 'Only new orders can be rejected. Ask an admin to cancel this one.');
+    return this.moveTo(order, 'CANCELLED', { cancelReason: reason });
+  }
+
+  /** Admin override: cancel any order that isn't delivered or cancelled yet. The caller refunds it. */
+  cancelByAdmin(orderId: string, reason: string): Order {
+    const order = this.findById(orderId);
+    if (!order) throw new HttpError(404, 'Order not found');
+    return this.moveTo(order, 'CANCELLED', { cancelReason: reason });
   }
 
   /** The agent has collected the food at the restaurant. */
