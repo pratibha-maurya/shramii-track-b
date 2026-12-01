@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import type { Database } from '../db.js';
 import { HttpError } from '../http/errors.js';
 import type { LatLng, Order, OrderStatus, PublicUser } from '../types.js';
+import { cityCentreFor } from './cityLocator.js';
 
 /** The only allowed status moves. Anything else is rejected. */
 const NEXT_STATUS: Record<OrderStatus, OrderStatus | null> = {
@@ -23,12 +24,10 @@ export function canView(user: PublicUser, order: Order): boolean {
   return order.customerId === user.id;
 }
 
-// Fixed pickup hub (Mumbai) so the demo map always shows the same area.
-const HUB: LatLng = { lat: 19.076, lng: 72.8777 };
-
-function randomDropoff(): LatLng {
-  const offset = () => (Math.random() - 0.5) * 0.06; // roughly ±3 km
-  return { lat: HUB.lat + offset(), lng: HUB.lng + offset() };
+/** The simulated drop-off is a random point near the pickup (roughly ±3 km). */
+function randomPointNear(centre: LatLng): LatLng {
+  const offset = () => (Math.random() - 0.5) * 0.06;
+  return { lat: centre.lat + offset(), lng: centre.lng + offset() };
 }
 
 export interface ListParams {
@@ -53,6 +52,8 @@ export class OrderService {
 
   create(customer: PublicUser, input: { item: string; address: string; amountRupees: number }): Order {
     const now = new Date().toISOString();
+    // Pickup hub = centre of the city named in the address, so a Patna order is tracked in Patna.
+    const pickup = cityCentreFor(input.address);
     return this.db.insertOrder({
       id: randomUUID(),
       customerId: customer.id,
@@ -61,8 +62,8 @@ export class OrderService {
       address: input.address,
       amount: Math.round(input.amountRupees * 100),
       status: 'CREATED',
-      pickup: HUB,
-      dropoff: randomDropoff(),
+      pickup,
+      dropoff: randomPointNear(pickup),
       createdAt: now,
       updatedAt: now,
     });
