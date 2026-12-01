@@ -1,0 +1,37 @@
+import { createServer } from 'node:http';
+import { createApp } from './app.js';
+import { config } from './config.js';
+import { Database } from './db.js';
+import { OrderService } from './orders/orderService.js';
+import { createPaymentProvider } from './payments/paymentProvider.js';
+import { attachTracking } from './realtime/trackingSocket.js';
+import { seedUsers } from './seed.js';
+
+async function main(): Promise<void> {
+  const db = new Database(config.dataFile);
+  await seedUsers(db);
+
+  const orders = new OrderService(db);
+  const app = createApp({ db, orders, payments: createPaymentProvider() });
+  const httpServer = createServer(app);
+  const { simulator } = attachTracking(httpServer, orders);
+
+  // After a restart, resume tracking for orders that are still out for delivery.
+  db.orders.filter((o) => o.status === 'ASSIGNED').forEach((o) => simulator.start(o));
+
+  httpServer.listen(config.port, () => {
+    console.log(`Shramii mock API on http://localhost:${config.port} (payments: ${config.paymentMode})`);
+  });
+
+  const shutdown = () => {
+    simulator.stopAll();
+    httpServer.close(() => process.exit(0));
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
+
+main().catch((err: unknown) => {
+  console.error(err);
+  process.exit(1);
+});
