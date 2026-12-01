@@ -47,7 +47,7 @@ function RestaurantHeader({ restaurant: r }: { restaurant: RestaurantDetail }) {
         <p className="text-sm text-stone-600">{r.description}</p>
         <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
           <Fact label="Rating">
-            <RatingBadge rating={r.rating} count={r.ratingCount} />
+            {r.ratingCount > 0 ? <RatingBadge rating={r.rating} count={r.ratingCount} /> : 'New, no ratings yet'}
           </Fact>
           <Fact label="Delivery">{r.deliveryMinutes} min</Fact>
           <Fact label="Cost for two">{formatPrice(r.costForTwo)}</Fact>

@@ -7,13 +7,16 @@ import { ErrorMessage, errorMessage } from '../../components/Feedback';
 import { inputClass, linkClass } from '../../components/FormField';
 import { OrderListSection } from '../../components/OrderListSection';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
-import type { Agent, Order, OrderStatus } from '../../types';
+import { ORDER_STATUSES, type Agent, type Order, type OrderStatus } from '../../types';
 import { AssignControl } from './AssignControl';
-
-const STATUSES: OrderStatus[] = ['CREATED', 'PAID', 'ASSIGNED', 'DELIVERED'];
+import { PendingVendors } from './PendingVendors';
 
 function AdminActions({ order, agents }: { order: Order; agents: Agent[] }) {
-  if (order.status === 'PAID') return <AssignControl orderId={order.id} agents={agents} />;
+  // An agent is assigned once the food is ready, so the live route starts at the restaurant.
+  if (order.status === 'READY') return <AssignControl orderId={order.id} agents={agents} />;
+  if (order.status === 'PAID' || order.status === 'ACCEPTED' || order.status === 'PREPARING') {
+    return <span className="text-sm text-stone-500">At the restaurant</span>;
+  }
   if (order.status === 'ASSIGNED') {
     return (
       <Link to={`/admin/orders/${order.id}`} className={linkClass}>
@@ -39,8 +42,9 @@ export default function AdminDashboard() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader eyebrow="Admin" title="All orders">
-        Search and filter every order. Paid orders can be assigned to a delivery agent.
+        Search and filter every order. Once a restaurant marks an order ready, assign it to a delivery agent.
       </PageHeader>
+      <PendingVendors />
       {/* Without this the "Choose agent" dropdown would just be empty, with no explanation. */}
       {agents.isError && (
         <ErrorMessage
@@ -76,7 +80,7 @@ export default function AdminDashboard() {
           className={`${inputClass} sm:w-48`}
         >
           <option value="">All statuses</option>
-          {STATUSES.map((s) => (
+          {ORDER_STATUSES.map((s) => (
             <option key={s} value={s}>
               {s}
             </option>

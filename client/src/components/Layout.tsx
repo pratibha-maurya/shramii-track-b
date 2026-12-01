@@ -10,6 +10,7 @@ const ROLE_LABEL: Record<Role, string> = {
   CUSTOMER: 'Customer',
   ADMIN: 'Admin',
   AGENT: 'Delivery agent',
+  VENDOR: 'Restaurant owner',
 };
 
 export function Layout() {

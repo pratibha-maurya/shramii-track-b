@@ -17,7 +17,7 @@ export const signupSchema = z
       .regex(/[A-Z]/, 'Add an uppercase letter')
       .regex(/[0-9]/, 'Add a number'),
     confirmPassword: z.string(),
-    role: z.enum(['CUSTOMER', 'AGENT']),
+    role: z.enum(['CUSTOMER', 'AGENT', 'VENDOR']),
   })
   .refine((v) => v.password === v.confirmPassword, {
     message: 'Passwords do not match',

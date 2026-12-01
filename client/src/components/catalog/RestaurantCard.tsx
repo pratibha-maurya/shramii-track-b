@@ -35,7 +35,7 @@ export const RestaurantCard = memo(function RestaurantCard({ restaurant: r }: { 
       <div className="flex flex-1 flex-col gap-1.5 p-4">
         <div className="flex items-start justify-between gap-2">
           <h3 className="font-display text-lg font-bold leading-tight text-ink">{r.name}</h3>
-          <RatingBadge rating={r.rating} />
+          {r.ratingCount > 0 ? <RatingBadge rating={r.rating} /> : <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-xs font-bold text-stone-600">New</span>}
         </div>
         <p className="truncate text-sm text-stone-600">{r.cuisines.join(', ')}</p>
         <p className="mt-auto flex flex-wrap items-center gap-x-2 text-sm text-stone-500">

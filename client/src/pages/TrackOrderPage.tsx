@@ -24,9 +24,13 @@ const CONNECTION_LABEL: Record<ConnectionState, string> = {
 
 const STATUS_MESSAGE: Record<OrderDetail['status'], string> = {
   CREATED: 'Waiting for payment. Pay to send the order to the restaurant.',
-  PAID: 'Paid. Live tracking starts once a delivery agent is assigned.',
+  PAID: 'Paid. Waiting for the restaurant to accept your order.',
+  ACCEPTED: 'The restaurant has accepted your order.',
+  PREPARING: 'Your food is being prepared.',
+  READY: 'Your food is ready. A delivery agent will be assigned shortly.',
   ASSIGNED: '',
   DELIVERED: 'This order has been delivered. Enjoy your meal!',
+  CANCELLED: 'The restaurant could not take this order, so it was cancelled and your payment refunded.',
 };
 
 const CONNECTION_STYLE: Record<ConnectionState, string> = {
@@ -118,6 +122,7 @@ function OrderTracking({ order, role }: { order: OrderDetail; role: Role }) {
       ) : (
         <div className="flex flex-col gap-3 rounded-xl bg-cream p-5 text-sm text-stone-600">
           <p>{STATUS_MESSAGE[order.status]}</p>
+          {order.cancelReason && <p className="font-semibold text-red-700">Reason: {order.cancelReason}</p>}
           {order.status === 'CREATED' && role === 'CUSTOMER' && <PayButton order={order} />}
         </div>
       )}

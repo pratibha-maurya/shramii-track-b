@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { OrderList } from '../components/OrderList';
 import type { Order } from '../types';
 
-const base = { customerId: 'c1', agentId: null, pickup: { lat: 0, lng: 0 }, dropoff: { lat: 0, lng: 0 }, createdAt: '', updatedAt: '', restaurantId: null, restaurantName: null, subtotal: null, deliveryFee: null };
+const base = { customerId: 'c1', agentId: null, pickup: { lat: 0, lng: 0 }, dropoff: { lat: 0, lng: 0 }, createdAt: '', updatedAt: '', restaurantId: null, restaurantName: null, subtotal: null, deliveryFee: null, cancelReason: null };
 const orders: Order[] = [
   { ...base, id: '1', item: 'Groceries', address: '12 MG Road', amount: 25000, status: 'CREATED' },
   { ...base, id: '2', item: 'Medicines', address: '4 Hill Road', amount: 9950, status: 'ASSIGNED' },

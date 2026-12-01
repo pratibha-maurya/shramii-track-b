@@ -5,6 +5,7 @@ const HOME: Record<Role, string> = {
   ADMIN: '/admin',
   AGENT: '/agent',
   CUSTOMER: '/',
+  VENDOR: '/vendor',
 };
 
 export function homePath(role: Role): string {
@@ -16,6 +17,7 @@ const DASHBOARD: Record<Role, { to: string; label: string }> = {
   CUSTOMER: { to: '/customer', label: 'My orders' },
   ADMIN: { to: '/admin', label: 'All orders' },
   AGENT: { to: '/agent', label: 'My deliveries' },
+  VENDOR: { to: '/vendor', label: 'My restaurant' },
 };
 
 export function dashboardLink(role: Role): { to: string; label: string } {

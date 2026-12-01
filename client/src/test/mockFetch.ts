@@ -14,7 +14,8 @@ export interface FakeResponse {
   body?: unknown;
 }
 
-type Routes = Record<string, FakeResponse | (() => FakeResponse | Promise<FakeResponse>)>;
+/** A route is a fixed answer, or a function of the full URL (to answer ?status=… differently, say). */
+type Routes = Record<string, FakeResponse | ((url: string) => FakeResponse | Promise<FakeResponse>)>;
 
 export function mockFetch(routes: Routes) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
@@ -22,7 +23,7 @@ export function mockFetch(routes: Routes) {
     const key = `${init?.method ?? 'GET'} ${url.split('?')[0]}`;
     const route = routes[key];
     if (!route) throw new Error(`Test called an API that has no fake answer: ${key}`);
-    const { status = 200, body = {} } = typeof route === 'function' ? await route() : route;
+    const { status = 200, body = {} } = typeof route === 'function' ? await route(url) : route;
     return new Response(JSON.stringify(body), { status });
   });
   vi.stubGlobal('fetch', fetchMock);

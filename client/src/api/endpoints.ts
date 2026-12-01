@@ -1,4 +1,4 @@
-import type { Address, Agent, Cart, DishResult, FoodCategory, LatLng, Order, OrderDetail, OrderPage, OrderStatus, RestaurantDetail, RestaurantPage, User } from '../types';
+import type { Address, Agent, Cart, DishResult, FoodCategory, LatLng, Order, OrderDetail, OrderPage, OrderStatus, PendingVendor, Photo, RestaurantDetail, RestaurantPage, User, VendorProfile } from '../types';
 import { api, patchJson, postJson } from './http';
 import type { LoginInput, SignupInput } from '../schemas/auth';
 
@@ -89,4 +89,57 @@ export const addressApi = {
   list: () => api<Address[]>('/addresses'),
   create: (input: NewAddress) => postJson<Address>('/addresses', input),
   remove: (id: string) => api<void>(`/addresses/${id}`, { method: 'DELETE' }),
+};
+
+/** Body for creating/editing a restaurant (prices in rupees; the server stores paise). */
+export interface RestaurantInput {
+  name: string;
+  description: string;
+  cuisines: string[];
+  image: string;
+  area: string;
+  address: string;
+  location: LatLng;
+  costForTwoRupees: number;
+  deliveryMinutes: number;
+  pureVeg: boolean;
+  opensAt: string;
+  closesAt: string;
+  acceptingOrders: boolean;
+}
+
+export interface DishInput {
+  name: string;
+  description: string;
+  section: string;
+  category: string;
+  priceRupees: number;
+  isVeg: boolean;
+  isBestseller: boolean;
+  isAvailable: boolean;
+  image: string | null;
+}
+
+export const vendorApi = {
+  me: () => api<VendorProfile>('/vendor/me'),
+  photos: () => api<Photo[]>('/vendor/photos'),
+  categories: () => api<FoodCategory[]>('/vendor/categories'),
+  createRestaurant: (input: RestaurantInput) => postJson<RestaurantDetail>('/vendor/restaurant', input),
+  updateRestaurant: (changes: Partial<RestaurantInput>) => patchJson<RestaurantDetail>('/vendor/restaurant', changes),
+  addDish: (input: DishInput) => postJson<RestaurantDetail>('/vendor/menu', input),
+  updateDish: (id: string, changes: Partial<DishInput>) => patchJson<RestaurantDetail>(`/vendor/menu/${id}`, changes),
+  deleteDish: (id: string) => api<RestaurantDetail>(`/vendor/menu/${id}`, { method: 'DELETE' }),
+};
+
+/** The restaurant owner's steps for one order. */
+export type KitchenStep = 'accept' | 'preparing' | 'ready';
+
+export const kitchenApi = {
+  step: (orderId: string, step: KitchenStep) => patchJson<Order>(`/orders/${orderId}/${step}`),
+  reject: (orderId: string, reason: string) => patchJson<Order & { refunded: boolean }>(`/orders/${orderId}/reject`, { reason }),
+};
+
+export const vendorAdminApi = {
+  pending: () => api<PendingVendor[]>('/users/vendors/pending'),
+  setStatus: (id: string, status: 'ACTIVE' | 'REJECTED' | 'BLOCKED') => patchJson<{ id: string; status: string }>(`/users/vendors/${id}/status`, { status }),
 };

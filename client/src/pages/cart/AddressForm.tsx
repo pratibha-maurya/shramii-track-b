@@ -5,11 +5,8 @@ import { ErrorMessage } from '../../components/Feedback';
 import { buttonClass, FormField, secondaryButtonClass } from '../../components/FormField';
 import { useCreateAddress } from '../../hooks/useCart';
 import { addressFormSchema, type AddressFormValues } from '../../schemas/address';
+import { LocationPicker, PATNA_CENTRE } from '../../components/LocationPicker';
 import type { Address, LatLng } from '../../types';
-import { AddressMapPicker } from './AddressMapPicker';
-
-/** Where the pin starts: the middle of Patna, where we deliver. */
-export const PATNA_CENTRE: LatLng = { lat: 25.6093, lng: 85.1376 };
 
 interface Props {
   onSaved: (address: Address) => void;
@@ -34,7 +31,7 @@ export function AddressForm({ onSaved, onCancel }: Props) {
       <FormField label="Save as" placeholder="Home, Work…" registration={register('label')} error={errors.label} />
       <FormField label="Flat / house and street" placeholder="Flat 4B, Sunrise Apartments, Boring Road" registration={register('line1')} error={errors.line1} />
       <FormField label="Landmark (optional)" placeholder="Near the post office" registration={register('landmark')} error={errors.landmark} />
-      <AddressMapPicker value={location} onChange={setLocation} />
+      <LocationPicker label="Drop-off point" value={location} onChange={setLocation} />
       {create.isError && <ErrorMessage error={create.error} />}
       <div className="flex gap-2">
         <button type="submit" className={buttonClass} disabled={create.isPending}>

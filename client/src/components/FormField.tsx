@@ -44,3 +44,7 @@ export const secondaryButtonClass =
 
 /** Text-style link for row actions such as "Track live" and "View route". */
 export const linkClass = 'inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-900 hover:underline';
+
+/** For actions that can't be undone, e.g. deleting a dish or rejecting an order. */
+export const dangerButtonClass =
+  'inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60';

@@ -12,6 +12,7 @@ describe('AdminDashboard when the agent list fails', () => {
     let agentCalls = 0;
     mockFetch({
       'GET /api/orders': { body: { items: [], page: 1, limit: 10, total: 0 } },
+      'GET /api/users/vendors/pending': { body: [] },
       // First call fails, second call works.
       'GET /api/users/agents': () => (++agentCalls === 1 ? { status: 500, body: { message: 'Something went wrong' } } : { body: [] }),
     });

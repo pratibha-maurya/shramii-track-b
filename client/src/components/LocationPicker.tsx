@@ -2,8 +2,11 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useState } from 'react';
 import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet';
-import { secondaryButtonClass } from '../../components/FormField';
-import type { LatLng } from '../../types';
+import { secondaryButtonClass } from './FormField';
+import type { LatLng } from '../types';
+
+/** Where a new pin starts: the middle of Patna, where we deliver. */
+export const PATNA_CENTRE: LatLng = { lat: 25.6093, lng: 85.1376 };
 
 const pinIcon = L.divIcon({
   className: '',
@@ -54,11 +57,11 @@ function LocateButton({ onChange }: { onChange: (p: LatLng) => void }) {
   );
 }
 
-/** Map for choosing the exact drop-off point. Click, drag the pin, or use GPS. */
-export function AddressMapPicker({ value, onChange }: { value: LatLng; onChange: (p: LatLng) => void }) {
+/** Map for choosing an exact point (a delivery address, a restaurant). Click, drag the pin, or use GPS. */
+export function LocationPicker({ label, value, onChange }: { label: string; value: LatLng; onChange: (p: LatLng) => void }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-semibold text-ink">Drop-off point</span>
+      <span className="text-sm font-semibold text-ink">{label}</span>
       <MapContainer center={[value.lat, value.lng]} zoom={14} scrollWheelZoom={false} className="isolate h-64 w-full rounded-xl">
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -68,7 +71,7 @@ export function AddressMapPicker({ value, onChange }: { value: LatLng; onChange:
           position={[value.lat, value.lng]}
           icon={pinIcon}
           draggable
-          title="Drop-off point"
+          title={label}
           eventHandlers={{
             dragend: (e) => {
               const p = (e.target as L.Marker).getLatLng();
@@ -79,7 +82,7 @@ export function AddressMapPicker({ value, onChange }: { value: LatLng; onChange:
         <ClickToMove onChange={onChange} />
         <LocateButton onChange={onChange} />
       </MapContainer>
-      <span className="text-xs text-stone-500">Tap the map or drag the orange pin to your door.</span>
+      <span className="text-xs text-stone-500">Tap the map or drag the orange pin to the exact spot.</span>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { homePath } from '../auth/roles';
@@ -19,8 +19,10 @@ export function SignupPage() {
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<SignupForm>({ resolver: zodResolver(signupSchema), defaultValues: { role: 'CUSTOMER' } });
+  const role = useWatch({ control, name: 'role' });
 
   if (user) return <Navigate to={homePath(user.role)} replace />;
 
@@ -56,14 +58,18 @@ export function SignupPage() {
         />
         <fieldset className="flex flex-col gap-2 text-sm">
           <legend className="mb-1.5 font-semibold text-ink">I am a</legend>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <label className={roleOptionClass}>
               <input type="radio" value="CUSTOMER" className="accent-brand-700" {...register('role')} /> Customer
             </label>
             <label className={roleOptionClass}>
               <input type="radio" value="AGENT" className="accent-brand-700" {...register('role')} /> Delivery agent
             </label>
+            <label className={roleOptionClass}>
+              <input type="radio" value="VENDOR" className="accent-brand-700" {...register('role')} /> Restaurant owner
+            </label>
           </div>
+          {role === 'VENDOR' && <p className="text-xs text-stone-500">An admin checks and approves new restaurant owners before they can list a restaurant.</p>}
         </fieldset>
         {serverError !== null && <ErrorMessage error={serverError} />}
         <button type="submit" className={buttonClass} disabled={isSubmitting}>

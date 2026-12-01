@@ -18,6 +18,7 @@ const PaymentResultPage = lazy(() => import('./pages/customer/PaymentResultPage'
 const HomePage = lazy(() => import('./pages/home/HomePage'));
 const RestaurantPage = lazy(() => import('./pages/restaurant/RestaurantPage'));
 const CartPage = lazy(() => import('./pages/cart/CartPage'));
+const VendorDashboard = lazy(() => import('./pages/vendor/VendorDashboard'));
 
 function HomeRedirect() {
   const { user, loading } = useAuth();
@@ -44,6 +45,10 @@ export function App() {
           <Route element={<ProtectedRoute allow={['ADMIN']} />}>
             <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/orders/:id" element={<TrackOrderPage />} />
+          </Route>
+          <Route element={<ProtectedRoute allow={['VENDOR']} />}>
+            <Route path="/vendor" element={<VendorDashboard />} />
+            <Route path="/vendor/orders/:id" element={<TrackOrderPage />} />
           </Route>
           <Route element={<ProtectedRoute allow={['AGENT']} />}>
             <Route path="/agent" element={<AgentDashboard />} />

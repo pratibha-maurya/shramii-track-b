@@ -22,6 +22,7 @@ const order: Order = {
   restaurantName: null,
   subtotal: null,
   deliveryFee: null,
+  cancelReason: null,
 };
 
 // The fake server's answer when checkout starts (mock mode: no Stripe redirect).

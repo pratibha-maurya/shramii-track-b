@@ -1,5 +1,7 @@
-export type Role = 'ADMIN' | 'AGENT' | 'CUSTOMER';
-export type OrderStatus = 'CREATED' | 'PAID' | 'ASSIGNED' | 'DELIVERED';
+export type Role = 'ADMIN' | 'AGENT' | 'CUSTOMER' | 'VENDOR';
+/** In order of the flow; a restaurant can reject a PAID order (→ CANCELLED). Mirrors server/src/types.ts. */
+export const ORDER_STATUSES = ['CREATED', 'PAID', 'ACCEPTED', 'PREPARING', 'READY', 'ASSIGNED', 'DELIVERED', 'CANCELLED'] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export interface User {
   id: string;
@@ -31,6 +33,8 @@ export interface Order {
   restaurantName: string | null;
   subtotal: number | null;
   deliveryFee: number | null;
+  /** Why the restaurant rejected it (CANCELLED only). */
+  cancelReason: string | null;
 }
 
 export interface OrderItem {
@@ -160,4 +164,25 @@ export interface Cart {
   items: CartLine[];
   subtotal: number;
   bill: Bill | null;
+}
+
+// ---- Restaurant owner -------------------------------------------------------
+
+export type UserStatus = 'ACTIVE' | 'PENDING' | 'REJECTED' | 'BLOCKED';
+
+export interface VendorProfile {
+  status: UserStatus;
+  restaurant: RestaurantDetail | null;
+}
+
+export interface Photo {
+  path: string;
+  label: string;
+}
+
+export interface PendingVendor {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
 }
